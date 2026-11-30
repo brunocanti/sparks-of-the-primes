@@ -79,6 +79,13 @@ export LONG=1
 - Animation: [Manim Community](https://www.manim.community/).
 - Zeros of ζ: computed with [mpmath](https://mpmath.org/).
 
+## Special thanks
+
+- **Ludwig van Beethoven**, for the Recitativo and Arioso of Op. 110 and the Arietta of Op. 111.
+- **Johann Sebastian Bach**, whose Well-Tempered Clavier walks through all 24 keys, the road this project hopes to follow.
+- **Jacob Collier**, for hearing the notes that live between the piano's keys.
+- **Grant Sanderson (3Blue1Brown)**, for showing that mathematics can be watched.
+
 ## License
 
 Code: [MIT](LICENSE). The film and its music: [CC BY 4.0](LICENSE-film.md). Share and remix them, with credit.
