@@ -5,6 +5,20 @@ There is no narration: the music carries it, and short captions say what you are
 
 *music and film: Bruno Cavalcanti with Claude*
 
+**Watch it:** [the film, in this repository's Releases](../../releases/latest)
+
+## An open musical experiment
+
+This is a collaboration between a person and an AI, shared so others can enjoy it, question it and make it better.
+The code that writes every note and draws every frame is here, so anything you hear or see can be changed.
+
+**Help us get it right.** If a caption says something false, a note sounds wrong, or a picture misleads, please
+[open an issue](../../issues/new) with the time in the film and what should change. Math corrections matter most.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**What comes next.** A♭ minor is the first. The plan is to make the music of the primes in every key, all 24 major
+and minor, each one its own film.
+
 ## What it is about
 
 A string halved sings an octave higher; whole numbers don't behave like that. From there the film walks through
@@ -64,3 +78,7 @@ export LONG=1
   CC BY 3.0.
 - Animation: [Manim Community](https://www.manim.community/).
 - Zeros of ζ: computed with [mpmath](https://mpmath.org/).
+
+## License
+
+Code: [MIT](LICENSE). The film and its music: [CC BY 4.0](LICENSE-film.md). Share and remix them, with credit.
