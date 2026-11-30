@@ -1,0 +1,21 @@
+# environment and downloaded samples
+.venv/
+piano/
+.DS_Store
+.claude/
+
+# render output (the finished film goes in a GitHub Release, not in git)
+out/
+chunks*/
+logs/
+logs_*.txt
+soundtrack.wav
+soundtrack_mastered.wav
+media/
+__pycache__/
+
+# working files
+review/
+previews/
+HANDOFF.md
+projeto.html
