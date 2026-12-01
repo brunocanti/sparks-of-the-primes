@@ -4,7 +4,8 @@ import functools, math, os
 import numpy as np, mido, soundfile as sf
 from scipy.signal import fftconvolve
 
-SDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'piano', 'Samples')
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root: piano/ is shared by every key
+SDIR = os.path.join(ROOT, 'piano', 'Samples')
 SR = 44100
 NAMES = {0: 'C', 3: 'D#', 6: 'F#', 9: 'A'}
 

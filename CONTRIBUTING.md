@@ -6,7 +6,7 @@ Thank you for watching closely. Three kinds of help are the most useful.
 
 Every caption and label is meant to be mathematically correct. If one isn't, open an issue with:
 
-- the time in the film (for example `2:31`),
+- the film (its key) and the time in it (for example `A♭ minor, 2:31`),
 - the text as it appears,
 - what is wrong, and a true version if you have one, with a source.
 
@@ -21,9 +21,9 @@ A picture that misleads, text that overlaps, a moment that goes by too fast to r
 
 ## Changing the code
 
-- Captions live in `scenes.py`, in each scene's `CAPS` list (text, start, end).
-- The score lives in `soundtrack.py`; each `note(...)` call is one chord or note.
-- Build the long cut with `LONG=1` (see the README), and use `./render.sh preview` for a quick look.
+- Each film lives in `keys/<key>/`. Captions live in its `scenes.py`, in each scene's `CAPS` list (text, start, end).
+- The score lives in its `soundtrack.py`; each `note(...)` call is one chord or note.
+- Build from the film folder (see its README), and use `./render.sh preview` for a quick look.
 - Open a pull request with a short note on what changed and why, and the time in the film it touches.
 
 ## The next keys

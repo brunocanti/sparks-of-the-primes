@@ -3,7 +3,7 @@
 # 3) concat + mux.  Usage: ./render.sh [preview]     (env: CHUNK=4 JOBS=<cores>)
 set -e
 cd "$(dirname "$0")"
-[ -f .venv/bin/activate ] && source .venv/bin/activate
+[ -f ../../.venv/bin/activate ] && source ../../.venv/bin/activate
 Q=-qh; export PREVIEW=0; [ "$1" = "preview" ] && { Q=-ql; PREVIEW=1; }
 CHUNK=${CHUNK:-4}
 JOBS=${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
