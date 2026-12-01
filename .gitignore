@@ -2,7 +2,8 @@
 .venv/
 piano/
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 
 # render output (the finished film goes in a GitHub Release, not in git)
 out/

@@ -12,7 +12,36 @@ film, and short captions say what you are seeing. Every claim on screen is meant
 | A♭ minor | [keys/a-flat-minor](keys/a-flat-minor) | overtones, the Pythagorean comma, the zeros of ζ, the Riemann Hypothesis; after Beethoven's Op. 110 and Op. 111 | [YouTube](https://youtu.be/m-EOUtkP9BY) · [release](https://github.com/brunocanti/musica-dos-primos/releases/tag/v1.0-a-flat-minor) |
 
 Bach's Well-Tempered Clavier walks through all 24 major and minor keys. This project hopes to follow the same road:
-a film in every key, each with its own question about the primes. The next keys are in the works.
+a film in every key, each with its own question about the primes.
+
+## Make a film in your key
+
+Every key is open to anyone. Pick one below, [claim it](../../issues/new?template=claim-a-key.md), copy
+`keys/_template/`, and make the primes sing in it. The [how-to is in CONTRIBUTING](CONTRIBUTING.md#make-a-film-in-a-key).
+
+| Major | Status | Minor | Status |
+| --- | --- | --- | --- |
+| C | in progress | A | open |
+| G | open | E | open |
+| D | open | B | open |
+| A | open | F♯ | open |
+| E | open | C♯ | open |
+| B | open | G♯ / A♭ | **[done](keys/a-flat-minor)** |
+| F♯ / G♭ | open | E♭ / D♯ | open |
+| D♭ | open | B♭ | open |
+| A♭ | open | F | open |
+| E♭ | open | C | open |
+| B♭ | open | G | open |
+| F | open | D | open |
+
+Each row pairs a major key with its relative minor. G♯ minor and A♭ minor are the same key, spelled two ways.
+
+### Working with Claude
+
+The repo comes with [Claude Code skills](.claude/skills/) and a [`CLAUDE.md`](CLAUDE.md): open the folder in
+Claude Code and it knows the layout, the rules (true math, rhythm always, one render at a time) and the tools:
+hear an idea on the piano, score a melody against ~1,200 real ones, search for canons and mirrors, check every
+caption.
 
 ## An open musical experiment
 
@@ -27,6 +56,8 @@ most. See [CONTRIBUTING.md](CONTRIBUTING.md). Ideas for what a key should be abo
 
 ```
 keys/<key>/     one film: its score, scenes, data and render script (each film is built from its own folder)
+keys/_template/ the starting point for a new key
+.claude/skills/ skills for working on the films with Claude Code
 piano/          the sampled grand piano, shared by every film (downloaded by fetch_piano.sh, not in git)
 .venv/          the Python environment, shared by every film (not in git)
 ```
