@@ -116,7 +116,13 @@ def ring(age, mi):
     tau = min(5.0, max(0.7, 2.6 * 2 ** (-(mi - 48) / 24)))
     return math.exp(-age / tau)
 
+FALL_GAP = 0.05      # a breath between two notes on one key, so repeated notes read as separate bars
+FALL_H = 4.5         # the bars fade out this high above the keys
+
+
 def falling(t, op):
+    """Each note is one rounded bar that brightens smoothly as it nears its key (one gradient, no slices),
+    with a bright leading edge while it is still falling. Colour = the prime the note comes from."""
     g = VGroup()
     if op <= 0.01 or not EVENTS:
         return g
@@ -125,27 +131,26 @@ def falling(t, op):
     for a, d, mi, v, c, p in EVENTS[i0:i1]:
         if a + d < t:
             continue
-        yb = KB_TOP + (a - t) * FALL_V
-        yt = KB_TOP + (a + d - t) * FALL_V
-        yb = max(yb, KB_TOP)
-        if yt <= yb + 0.01:
+        yb = max(KB_TOP + (a - t) * FALL_V, KB_TOP)
+        top = min(KB_TOP + (a + d - t) * FALL_V - FALL_GAP, KB_TOP + FALL_H)
+        if top <= yb + 0.02:
             continue
         x = kb_x(mi + c / 100)
         wd = KB_W * (0.55 if mi % 12 in _BLACK else 0.7)
-        col = PCOL.get(p, INK) if p else INK          # colour = the prime this note comes from
-        boost = 2.4 if p else 0.8
-        # brighter close to the keys, fading out higher up: draw the bar in a few slices
-        top = min(yt, KB_TOP + 4.5)
-        if top <= yb + 0.01:
+        col = PCOL.get(p, INK) if p else INK
+        amp = op * (2.4 if p else 0.8) * (0.6 + v / 160) * ring(t - a, mi)
+        lvl = lambda y: min(0.9, amp * (0.04 + 0.2 * (1 - (y - KB_TOP) / FALL_H) ** 2))
+        ob, om, ot = lvl(yb), lvl((yb + top) / 2), lvl(top)
+        if ob < 0.004:
             continue
-        ns = max(1, min(6, int((top - yb) / 0.6) + 1))
-        for s_ in range(ns):
-            y0_ = yb + (top - yb) * s_ / ns; y1_ = yb + (top - yb) * (s_ + 1) / ns
-            h_ = ((y0_ + y1_) / 2 - KB_TOP) / 4.5
-            o_ = min(0.9, op * boost * (0.04 + 0.2 * (1 - h_) ** 2) * (0.6 + v / 160)) * ring(t - a, mi)
-            if o_ < 0.004: continue
-            g.add(Rectangle(width=wd, height=y1_ - y0_, stroke_width=0)
-                  .set_fill(col, opacity=o_).move_to([x, (y0_ + y1_) / 2, 0]))
+        h = top - yb
+        bar = RoundedRectangle(width=wd, height=h, corner_radius=min(wd * 0.3, h / 2), stroke_width=0)
+        bar.set_fill([col, col, col], opacity=[ot, om, ob]).set_sheen_direction(DOWN)
+        g.add(bar.move_to([x, (yb + top) / 2, 0]))
+        if yb > KB_TOP + 0.01:                       # still falling: its front edge catches the light
+            g.add(RoundedRectangle(width=wd * 0.92, height=0.035, corner_radius=0.0175, stroke_width=0)
+                  .set_fill(interpolate_color(ManimColor(col), WHITE, 0.2), opacity=min(0.9, ob * 1.7))
+                  .move_to([x, yb + 0.02, 0]))
     return g
 
 def pressed(t, op):
