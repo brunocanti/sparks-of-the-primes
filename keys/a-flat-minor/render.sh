@@ -38,10 +38,18 @@ render_one() {
 export -f render_one; export Q
 xargs -P "$JOBS" -L 1 bash -c 'render_one "$@"' _ < chunks/order.txt
 
-: > out/list.txt
+# the opening (opening.py): OPEN seconds of title on the string's harmonics before the Prelude
+OPEN=8
+python3 opening.py
+manim $Q --media_dir chunks/media_S0 -o S0 opening.py S0 > logs/S0.txt 2>&1
+cp "$(ls chunks/media_S0/videos/opening/*/S0.mp4)" chunks/S0.mp4
+
+echo "file '../chunks/S0.mp4'" > out/list.txt
 while read -r S O D; do echo "file '../chunks/$(printf '%s_%03d' "$S" "$O").mp4'" >> out/list.txt; done < $JOBLIST
 ffmpeg -y -loglevel error -f concat -safe 0 -i out/list.txt -c copy out/video_noaudio.mp4
-ffmpeg -y -loglevel error -i out/video_noaudio.mp4 -i soundtrack_mastered.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest out/The_Music_of_the_Primes.tmp.mp4
+ffmpeg -y -loglevel error -i out/video_noaudio.mp4 -i soundtrack_mastered.wav -i out/opening.wav \
+  -filter_complex "[1:a]adelay=${OPEN}000|${OPEN}000[s];[2:a][s]amix=inputs=2:normalize=0:duration=longest[a]" \
+  -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 256k -shortest out/The_Music_of_the_Primes.tmp.mp4
 OUT=out/The_Music_of_the_Primes$([ "$LONG" = 1 ] && echo _long || true).mp4
 mv out/The_Music_of_the_Primes.tmp.mp4 $OUT
 echo done: $OUT

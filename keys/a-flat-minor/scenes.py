@@ -8,13 +8,19 @@ config.pixel_width = 854 if _PREVIEW else 1920
 config.pixel_height = 480 if _PREVIEW else 1080
 config.frame_rate = 30
 config.background_color = "#0a0d13"
+# a thin strip on top for the credits (as in C♯ minor): the camera sees 0.4 more above, so the picture shrinks ~5%
+# and the keyboard stays on the bottom edge, full width
+STRIP = 0.4
+config.frame_height = 8.0 + STRIP
+config.frame_width = config.frame_height * 16 / 9
+FRAME_C = np.array([0.0, STRIP / 2, 0.0])
 
 INK = "#e9e3d3"
 DIM = "#8a8577"
 GOLD = "#d9a441"
 BLUE = "#7fb0dd"
-RED = "#e0705c"
-GREEN = "#9cc58a"
+RED = "#d4506a"     # was #e0705c: lighter green, deeper red, so 5 and 7 stay apart for colour-blind eyes
+GREEN = "#a8d88e"
 def _pick_font():
     try:
         import manimpango
@@ -184,11 +190,39 @@ def shape_pts(spec, n=97):
     return p0 + np.linspace(0, 1, n)[:, None] * (p1 - p0)
 
 
-# the part of the music each scene plays, kept small in the top-right corner so any moment can be named
-SECTIONS = {'S1': "Prelude", 'S2': "Theme", 'SH': "Da capo", 'S3P': "Circle of fifths", 'S3': "The gap",
-            'S4': "Recitativo, after Op. 110", 'SZ': "The zeros", 'S5': "Arioso, after Op. 110",
-            'SR': "Arioso, ermattet", 'SV': "Variations on the sieve, after Op. 111", 'SI': "Fugue, inverted",
-            'S6': "Fugue, the right way up", 'S7': "Coda, after Op. 111"}
+# the thin strip on top (as in C♯ minor): left, whose ideas this part is after; right, the movement's name
+SECTIONS = {'S1': ("Prelude", "Pythagoras"),
+            'S2': ("Theme", "Pythagoras  ·  Euler"),
+            'SH': ("Da capo", "Fourier  ·  Helmholtz"),
+            'S3P': ("Circle of fifths", "Zhu Zaiyu  ·  Stevin"),
+            'S3': ("Interlude: the gap", "Pythagoras  ·  Euler"),
+            'S4': ("Recitativo", "Riemann  ·  after Beethoven, Op. 110"),
+            'SZ': ("Interlude: the zeros", "Riemann"),
+            'S5': ("Arioso dolente", "Riemann  ·  von Mangoldt  ·  after Beethoven, Op. 110"),
+            'SR': ("Arioso, ermattet", "Riemann  ·  von Mangoldt  ·  after Beethoven, Op. 110"),
+            'SV': ("Variations on the sieve", "Eratosthenes  ·  after Beethoven, Op. 111"),
+            'SI': ("Fugue, inverted", "Möbius  ·  Mertens  ·  Littlewood  ·  Landau  ·  Odlyzko, te Riele  ·  after Beethoven, Op. 110"),
+            'S6': ("Fugue, the right way up", "Jacobi  ·  Riemann  ·  Alpöge  ·  after Beethoven, Op. 110 and 111"),
+            'S7': ("Coda", "Riemann  ·  after Beethoven, Op. 111")}
+SFONT = "Avenir Next"   # the series' frame font (strip and captions), the same as C♯ minor
+CAP_W = 47              # a caption: at most 2 lines of 47 characters
+
+
+def cap_lines(text):
+    """Split a caption into at most two lines of CAP_W characters, as even as possible."""
+    if len(text) <= CAP_W:
+        return [text]
+    ws = text.split(' '); best = None
+    for i in range(1, len(ws)):
+        l1, l2 = ' '.join(ws[:i]), ' '.join(ws[i:])
+        if len(l1) <= CAP_W and len(l2) <= CAP_W:
+            d = abs(len(l1) - len(l2))
+            if best is None or d < best[0]:
+                best = (d, [l1, l2])
+    assert best, f"caption longer than 2 lines of {CAP_W}: {text}"
+    return best[1]
+
+
 BELLS = timewarp.load().get('bells', [])   # the bell on the long fermatas (soundtrack.py), seen as a gold dot
 BELL_SPOT = {'S3': (-6.3, 2.9), 'S4': (-5.2, 2.2), 'SZ': (-4.0, 2.4), 'SR': (5.6, -0.4)}   # where a scene's picture leaves no room at random
 
@@ -219,6 +253,7 @@ class Timed(Scene):
         # Safe because every visual is a pure function of global time G().
         off = float(os.environ.get('CHUNK_OFF', 0))
         name = type(self).__name__
+        self.camera.frame_center = FRAME_C
         self.M0 = CUES['mix0'][name]; self.W0 = WARP.W(self.M0)
         self.RDUR = CUES['scene_real'][name]         # real seconds, fermatas included
         dur = float(os.environ.get('CHUNK_DUR', self.RDUR - off))
@@ -235,10 +270,12 @@ class Timed(Scene):
             self.caption(text, a, b)
         sec = SECTIONS.get(name) if 'SR' in CUES.get('order', []) else None
         if sec:
-            m = Text(sec, font=FONT, font_size=16, color=DIM, slant=ITALIC)
-            m.move_to([0, 3.87, 0]).align_to([6.9, 0, 0], RIGHT).set_opacity(0)
-            m.add_updater(lambda mm: mm.set_opacity(0.55 * smooth01(self.t / 1.0) * (1 - smooth01((self.t - (rend - 0.7)) / 0.6))))
-            self.add(m)
+            fade = lambda mm: mm.set_opacity(0.5 * smooth01(self.t / 1.0) * (1 - smooth01((self.t - (rend - 0.7)) / 0.6)))
+            for txt, x, side in ((sec[0], 6.9, RIGHT), (sec[1], -6.9, LEFT)):
+                m = Text(txt, font=SFONT, font_size=11, color=INK, slant=ITALIC)
+                m.move_to([0, 4.0 + STRIP * 0.6, 0]).align_to([x * config.frame_width / 14.2, 0, 0], side).set_opacity(0)
+                m.add_updater(fade)
+                self.add(m)
         bt = [(WARP.W(h['at']) - self.W0, h['at']) for h in BELLS if h['scene'] == name]
         if bt:
             def bells():
@@ -258,7 +295,7 @@ class Timed(Scene):
             txt, pos, a, b = self.PROG
             self.label(txt, pos, size=24, color=DIM, a=a, b=b, italic=True)
         if not (self.LAST or self.NO_VEIL):  # short breath to black between scenes, so every cut lands on silence of the eye
-            veil = Rectangle(width=config.frame_width + 1, height=config.frame_height + 1, stroke_width=0)
+            veil = Rectangle(width=config.frame_width + 1, height=config.frame_height + 1, stroke_width=0).move_to(FRAME_C)
             veil.set_fill(config.background_color, opacity=0)
             veil.add_updater(lambda m: m.set_fill(config.background_color, opacity=smooth01((self.t - (rend - 0.6)) / 0.6)))
             self.add(veil)
@@ -299,16 +336,57 @@ class Timed(Scene):
             self.add(hi)
         self.wait(min(dur, self.RDUR - off))
 
+    def thread(self, g, t, t0, midi, pos, col, op=1.0, width=1.6, life=0.5):
+        """C♯ minor's thread: when a note sounds, a line of light runs from where it comes from on screen to its key."""
+        age = t - t0
+        if not (0 <= age < life) or op <= 0.01:
+            return
+        k = (1 - age / life) ** 1.5 * op
+        g.add(Line(np.array(pos, dtype=float), [kb_x(midi), KB_TOP, 0], color=col, stroke_width=width).set_stroke(opacity=0.7 * k))
+        g.add(Dot(pos, radius=0.05 + 0.04 * k, color=col).set_opacity(k))
+
+    def thread_at(self, g, t, t0, pos, col, pick=None, op=1.0, width=1.6, tol=0.035, all_=False):
+        """A thread to the note(s) that start at t0 (found in events.json); by default only the top one."""
+        if not (0 <= t - t0 < 0.5) or op <= 0.01 or not len(EV_START):
+            return
+        i = int(np.searchsorted(EV_START, t0 - tol)); cs = []
+        while i < len(EVENTS) and EVENTS[i][0] <= t0 + tol:
+            if pick is None or pick(EVENTS[i]): cs.append(EVENTS[i])
+            i += 1
+        for e in (cs if all_ else sorted(cs, key=lambda e: e[2])[-1:]):
+            self.thread(g, t, t0, e[2] + e[4] / 100, pos, col, op=op, width=width)
+
     def G(self):
         return self.START + (WARP.inv(self.W0 + self.t) - self.M0) / self.SC
 
-    def caption(self, text, a, b, y=-3.0, size=40, italic=False):
-        m = Text(text, font=FONT, font_size=size, color=INK, slant=ITALIC if italic else NORMAL)
-        if m.width > 13.2:
-            m.scale_to_fit_width(13.2)
-        m.move_to([0, y, 0]).set_opacity(0)
-        m.add_updater(lambda mm: mm.set_opacity(window(self.G(), a, b)))
-        self.add(m)
+    STEP = 0.24   # a caption is played, not shown: one word every STEP seconds of the scene's own clock
+
+    def caption(self, text, a, b, y=-3.0, size=21, italic=False):
+        """At most two lines of 47; each word rises a little and flashes as it arrives, like the C♯ minor film."""
+        lines = cap_lines(text)
+        rows = [Text(l, font=SFONT, font_size=size, color=INK, slant=ITALIC if italic else NORMAL, disable_ligatures=True)
+                for l in lines]
+        for j, r in enumerate(rows):                 # each line centred; two lines sit around the old single line
+            r.move_to([0, y + 0.19 * (len(rows) - 1) - 0.38 * j, 0])
+        m = VGroup(*rows)
+        words = []                                   # glyph groups, word by word, in reading order
+        for line, row in zip(lines, rows):
+            k = 0
+            for w in line.split(' '):
+                n = len(w)
+                words.append(VGroup(*row.submobjects[k:k + n])); k += n + 1   # Text keeps a glyph for each space
+        nw = len(words); step = min(self.STEP, max(0.08, (b - a - 1.6) / max(nw, 1)))
+        for i, g in enumerate(words):
+            g.set_opacity(0); g.save_state(); g.i = i
+
+            def up(gg, i=i):
+                t = self.G(); w_ = window(t, a, b)
+                age = t - a - i * step
+                u = smooth01(age / 0.22) if age > 0 else 0.0
+                gg.restore(); gg.shift(UP * 0.06 * (1 - u))
+                gg.set_opacity(min(1.0, 0.86 * w_ * u * (1 + 0.35 * max(0.0, 1 - age / 0.5))))
+            g.add_updater(up)
+            self.add(g)
         return m
 
     def label(self, text, pos, size=30, color=INK, a=0, b=1e9, italic=False, f=0.7):
@@ -398,7 +476,7 @@ class S1(Timed):
                 lab = Text(str(n), font=FONT, font_size=34, color=INK).move_to([x, -0.6, 0]).set_opacity(alpha * glow)
                 g.add(lab)
             # slowed way down, pitch is rhythm: each halving beats twice as fast (a sweep = one beat of the whole string)
-            rop = smooth01((t - CUES['s1_notes'][0]) / 0.8) * (1 - smooth01((t - 13.6) / 1.2))
+            rop = 0.0                     # the rhythm is explained once, in S2 (2 beats against 3)
             if rop > 0.01:
                 ph = ((t - CUES['s1_notes'][0]) / 2.4) % 1
                 L_, R_ = -2.2, 2.2
@@ -466,7 +544,10 @@ class S2(Timed):
                     lab = Text(facs[k - 1], font=FONT, font_size=30, color=col if k > 1 else DIM)
                     g.add(lab.move_to([4.6, y, 0]).set_opacity(op))
                     new = k in (2, 3, 5, 7)               # only the primes bring a new note
-                    nm = 'A♭' if k == 1 else NOTE_OF(k) + ('  · between the keys' if k == 7 else '')
+                    nm = 'A♭' if k == 1 else NOTE_OF(k)
+                    if k == 7:                            # on its own line: beside the name it ran off the frame
+                        g.add(Text("between the keys", font=FONT, font_size=17, color=RED, slant=ITALIC)
+                              .next_to([5.55, y - 0.26, 0], RIGHT, buff=0).set_opacity(op * 0.85))
                     flash = math.exp(-max(0.0, t - t0) * 1.5) if new else 0
                     g.add(Text(nm, font=FONT, font_size=28 if new else 20, color=GOLD if new or k == 1 else DIM, slant=ITALIC)
                           .scale(1 + 0.25 * flash).next_to([5.5, y, 0], RIGHT, buff=0).set_opacity(op * (0.95 if new or k == 1 else 0.55)))
@@ -809,8 +890,8 @@ class S4(Timed):
     MORPH_OUT = ('circle', [-4.5, -0.2, 0], 0.8)
     HAND_OUT = ([1.0, -2.7, 0], [1.0, 3.9, 0])   # the critical line runs through S4-S6
     START, DUR = 70.0, 26.0
-    CAPS = [("1821, Sonata in A♭, Op. 110. Beethoven, by now deaf, writes the same A twice, tied, again and again.", 70.9, 76.6),
-            ("A tie means: don't strike again. Here pianists argue. We strike it again, softly, like an echo.", 77.1, 82.6),
+    CAPS = [("1821. Beethoven, by now deaf, writes one A twice, tied, again and again.", 70.9, 76.6),
+            ("A tie says: don't strike again. His fingers, 4 then 3, say: strike again, softer.", 77.1, 82.6),
             ("Count our notes. The primes among them land with no simple rule.", 83.0, 88.2),
             ("An even count is a stair built from evenly spaced waves.", 88.6, 92.2),
             ("The primes' stair needs other waves. In 1859, Riemann found them: one per zero.", 92.5, 95.9)]
@@ -819,7 +900,6 @@ class S4(Timed):
         tch = CUES['touches']                      # one A, re-struck 23 times; the count n lights gold when prime
         NT = len(tch)
         isp = lambda n: n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))
-        self.label("after Beethoven, Op. 110 · Recitativo", [0, 3.45, 0], size=26, color=DIM, a=70.6, b=89.5, italic=True)
 
         # a small staff: the tied A with fingering 4-3 (A4 = second space of a treble staff)
         SX, SY, SP = 0.0, 2.05, 0.17
@@ -845,31 +925,51 @@ class S4(Timed):
             return g
         self.add(redraw(staff))
 
-        # on the right: one A reached two ways. 12 pure fifths overshoot 7 octaves by 3^12/2^19 = 23.46 cents.
-        # The piano closes the gap (its 12 fifths ARE 7 octaves), so its A sits on the octave mark and can only be
-        # struck again.
-        RX, C0, C1 = 4.85, -0.65, 1.85
-        GAPC = 1200 * math.log2(3 ** 12 / 2 ** 19)
+        # on the right: each strike n is the n-th term of zeta's series at the first zero, s = 1/2 + 14.1347 i:
+        # an arrow n^(-1/2) long (each strike softer), turned by -14.1347 * log n (the same A, turned a little more
+        # each time). Chained, the arrows circle 0, because zeta is 0 there. They orbit it, never land on it: the
+        # partial sums do not converge on this line (the loop slowly widens, like sqrt(n)), so the text says "circle".
+        T1 = 14.134725141734693
+        S_ = [0j]
+        for n_ in range(1, NT + 1):
+            S_.append(S_[-1] + n_ ** complex(-0.5, -T1))
+        assert abs(S_[-1] - S_[1]) > 0.5 and all(abs(z) < 0.45 for z in S_[4:]), "the strikes should circle 0"
+        PX, PY, PS = 3.6, 0.45, 3.6                 # where 0 sits on screen, and the scale
+        P_ = lambda z: np.array([PX + PS * z.real, PY + PS * z.imag, 0])
         def panel():
             t = self.G(); g = VGroup()
             op = window(t, 70.9, 89.6, 0.9)
             if op <= 0:
                 return g
-            beat = abs(math.cos(math.pi * 261.63 * (3 ** 12 / 2 ** 19 - 1) * (t - 70.9)))   # the gap's own beating
-            g.add(Rectangle(width=0.5, height=C1 - C0, stroke_width=0).set_fill(GOLD, opacity=op * (0.07 + 0.07 * beat))
-                  .move_to([RX, (C0 + C1) / 2, 0]))
-            g.add(Line([RX, C0 - 0.45, 0], [RX, C1 + 0.45, 0], color=DIM, stroke_width=1.2).set_stroke(opacity=0.6 * op))
-            for y, col, txt in ((C0, INK, "7 octaves"), (C1, GOLD, "12 pure fifths")):
-                g.add(Line([RX - 0.3, y, 0], [RX + 0.3, y, 0], color=col, stroke_width=2).set_stroke(opacity=op))
-                g.add(Text(txt, font=FONT, font_size=20, color=col).move_to([0, y, 0]).align_to([RX + 0.42, 0, 0], LEFT).set_opacity(op))
-            g.add(Text(f"the gap: {GAPC:.2f} ¢", font=FONT, font_size=20, color=GOLD, slant=ITALIC)
-                  .move_to([0, (C0 + C1) / 2, 0]).align_to([RX + 0.42, 0, 0], LEFT).set_opacity(0.9 * op))
+            g.add(Line(P_(-0.12), P_(0.12), color=DIM, stroke_width=1.2).set_stroke(opacity=0.7 * op))
+            g.add(Line(P_(-0.12j), P_(0.12j), color=DIM, stroke_width=1.2).set_stroke(opacity=0.7 * op))
+            g.add(Text("0", font=FONT, font_size=20, color=DIM).move_to(P_(-0.05 - 0.06j)).set_opacity(op))
             i_ = max([k for k, b in enumerate(tch) if b <= t], default=-1)
-            hit = math.exp(-(t - tch[i_]) * 4) if i_ >= 0 else 0
-            g.add(Dot([RX, C0, 0], radius=0.11 + 0.12 * hit, color=GOLD).set_opacity(op * 0.25 * hit))
-            g.add(Dot([RX, C0, 0], radius=0.075, color=interpolate_color(ManimColor(INK), ManimColor(GOLD), hit)).set_opacity(op))
-            g.add(Text("piano", font=FONT, font_size=20, color=DIM, slant=ITALIC).move_to([0, C0, 0])
-                  .align_to([RX - 0.42, 0, 0], RIGHT).set_opacity(op))
+            for k in range(i_ + 1):
+                n_ = k + 1
+                u = smooth01((t - tch[k]) / 0.18)
+                z0, z1 = S_[k], S_[k] + (S_[k + 1] - S_[k]) * u
+                pr_ = isp(n_); fresh = math.exp(-(t - tch[k]) * 3)
+                col = GOLD if pr_ else INK
+                g.add(Line(P_(z0), P_(z1), color=col, stroke_width=2.4 if pr_ else 1.6)
+                      .set_stroke(opacity=op * ((0.95 if pr_ else 0.55) + 0.4 * fresh)))
+                if pr_:
+                    g.add(Dot(P_(S_[k + 1]), radius=0.04, color=GOLD).set_opacity(op * u))
+            if i_ >= 0:
+                hit = math.exp(-(t - tch[i_]) * 4)
+                tip = P_(S_[i_ + 1])
+                g.add(Dot(tip, radius=0.1 + 0.12 * hit, color=GOLD).set_opacity(op * 0.25 * hit))
+                g.add(Dot(tip, radius=0.06, color=interpolate_color(ManimColor(INK), ManimColor(GOLD), hit)).set_opacity(op))
+                for k_ in range(max(0, i_ - 1), i_ + 1):   # the thread: each strike's arrow tip, down to its A
+                    self.thread_at(g, t, tch[k_], P_(S_[k_ + 1]), GOLD if isp(k_ + 1) else INK, pick=lambda e: e[2] == 69, op=op)
+            lab = window(t, 72.0, 89.6, 0.8)
+            for j, l_ in enumerate(("strike n: an arrow 1/√n long,", "turned by 14.13 · log n")):
+                g.add(Text(l_, font=FONT, font_size=17, color=DIM, slant=ITALIC).move_to([0, PY - 1.65 - 0.3 * j, 0])
+                      .align_to([7.05, 0, 0], RIGHT).set_opacity(op * lab))
+            end = window(t, tch[-1] + 0.4, 89.6, 0.8)
+            g.add(Circle(radius=0.09 + 0.05 * end, color=GOLD, stroke_width=1.6).move_to(P_(0j)).set_stroke(opacity=op * end))
+            g.add(Text("they circle 0: the first zero of ζ", font=FONT, font_size=20, color=GOLD, slant=ITALIC)
+                  .move_to([0, PY - 2.3, 0]).align_to([7.05, 0, 0], RIGHT).set_opacity(op * end))
             return g
         self.add(redraw(panel))
         SUP = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -1047,6 +1147,8 @@ class SZ(Timed):
             g.add(Line(P(0, -1.8), P(0, 2.3), color=DIM, stroke_width=1).set_stroke(opacity=0.5 * base))
 
             g.add(Text("where ζ sends it", font=FONT, font_size=22, color=DIM, slant=ITALIC).move_to(P(1.4, 2.45)).set_opacity(base))
+            for i_, h_ in enumerate(hits):                # the thread: each zero the path meets, down to its note
+                if i_ < len(Z): self.thread_at(g, T, h_, [LX, Y(Z[i_]), 0], GOLD, op=base)
             n = int(np.searchsorted(tt, tn))
             if n >= 2:
                 path = VMobject().set_points_as_corners(PTS[:n:2] if n > 4 else PTS[:n])
@@ -1101,7 +1203,7 @@ class S5(Timed):
     CAPS = [("Each dot is a place where ζ is zero. Each one gives a wave.", 96.8, 102.6),
             ("Add more waves, and the curve turns into stairs.", 103.0, 109.7),
             ("Every step is a prime, or a prime's power, like 4 or 9.", 110.2, 115.4),
-            ("The string turned upside down: divide by 2, 3, 5, 7, and the note falls.", 116.2, 122.6),
+            ("Each prime sings a ratio of the chord: ×p in major, ÷p in minor.", 116.2, 122.6),
             ("Each prime keeps its own beat. Where one plays alone, the stair steps up.", 123.4, 128.6),
             ("Bigger primes sing too, mostly between the piano's keys.", 128.9, 132.0 if LONG_ else 134.4)]
     if LONG_:   # the first zero's wave came in from SZ: say what the dot's height has to do with it
@@ -1228,10 +1330,11 @@ class S5(Timed):
                         df = dflash(k, t)
                         if df > 0.01: flash = 0.0          # the climb's flash is long gone; this is the way back
                         g.add(Dot([xk, top, 0], radius=0.045 + 0.09 * flash, color=RED).set_opacity(base * om))
+                        self.thread_at(g, t, tp, [xk, top, 0], RED, op=base * om)   # the thread: the prime's step, down to its note
                         g.add(Text(str(k), font=FONT, font_size=L_(24 + 12 * flash, 17) + 11 * df, color=RED).move_to([xk + L_(-0.18, -0.04), top + 0.3, 0]).set_opacity(base))
-                        nl = UNDER_OF(k) + (' · no key' if k == 11 else '')
+                        nl = CUES.get('prime_names', {}).get(str(k)) or (UNDER_OF(k) + (' · no key' if k == 11 else ''))
                         keep = 1.0 if k <= 7 else smooth01(1.15 - age)   # past 7 the names come and go: too close to sit together
-                        keep *= om
+                        keep *= om * smooth01((t - 116.2) / 0.8)   # names only once the caption says what they are
                         if keep > 0: g.add(Text(nl, font=FONT, font_size=(17 if k <= 11 else 15) + 9 * flash, color=GOLD, slant=ITALIC).move_to([xk + 0.1, top + 0.68, 0]).set_opacity(base * keep * (0.55 + 0.45 * flash)))
                     else:
                         g.add(Text(str(k), font=FONT, font_size=L_(19, 14), color=DIM).move_to([xk + L_(-0.16, 0.1), top + L_(0.25, 0.2), 0]).set_opacity(0.8 * base))
@@ -1356,6 +1459,7 @@ class SV(Timed):
                 for j, p in enumerate(hit):
                     g.add(Dot([x + 0.13 * (j - (len(hit) - 1) / 2), y - 0.25, 0], radius=0.034 + 0.03 * fl, color=PCOL[p]).set_opacity(base * vis))
                 if left:
+                    self.thread_at(g, t, tn, [x, y - 0.25, 0], RED if prime else GOLD, op=base * vis)   # survivors only, not a web
                     g.add(Circle(radius=0.25, color=RED if prime else GOLD, stroke_width=1.3 + 1.5 * fl).move_to([x, y, 0]).set_stroke(opacity=base * vis * (0.55 + 0.45 * fl)))
             # one stair per variation: a step for every number nothing smaller plays; the old ones stay, fainter,
             # and each new prime pulls the stair down, until with 2, 3, 5, 7 it is the primes' own stair
@@ -1387,22 +1491,37 @@ class S6(Timed):
     PROG = ("the fugue, the right way up" if LONG_ else "a fugue on the zeros, after Op. 110", [2.6, 3.6, 0], 136.5, 142.0)
     HAND_IN = ((([-5.6, 0.4, 0], [5.6, 0.4, 0]) if LONG_ else ([-5.9, -2.7, 0], [-5.9, 3.7, 0]))
                + ([-4.6, -2.55, 0], [-4.6, 3.85, 0]))   # the previous scene's line becomes Re = 1/2
-    CAPS = [("Suppose one zero stepped off the line.", 137.0, 142.4),
-            ("Its wave would swell the walk far past √x. Hear the sour note?", 142.9, 150.6),
-            ("The proof repeats one move, a theta lift, about √x times. Here, one at every square: listen.", 151.5, 156.6),
-            ("Calculus caps them from above; from below, no whole number fits between 0 and 1. Remember?", 157.0, 162.8),
-            ("No room left. Every zero is on the line.", 163.5, 167.8),
+    CAPS = [("The zeros' theme, the right way up.", 136.7, 139.2),
+            ("Suppose one zero stepped off the line. Its note would grow too loud. Hear it?", 139.4, 143.8),
+            ("The proof builds one number, a theta lift at a time.", 144.1, 148.6),
+            ("Calculus pushes it down. But it is a whole number, not 0: at least 1.", 148.9, 153.6),
+            ("With a zero off the line, it falls below 1. No whole number fits there.", 153.9, 159.4),
+            ("So no zero can leave the line.", 159.7, 162.3),
+            ("Every zero in the strip is on the line.", 162.6, 167.8),
             ("Nov 2026: a mathematician and an AI. A computer checked every line.", 168.0, 171.9),
-            ("Days later, another team with AI: 200 times shorter.", 172.2, 175.6)]
+            ("Days later, another team with AI: over 200 times shorter.", 172.2, 175.6)]
 
     def build(self):
-        mu6 = np.ones(101, int); mu6[0] = 0; ip6 = np.ones(101, bool)
-        for p in range(2, 101):
-            if ip6[p]:
-                ip6[2 * p::p] = False; mu6[p::p] *= -1; mu6[p * p::p * p] = 0
-        M6 = np.cumsum(mu6)
-        SX = -4.6  # strip center (Re = 1/2)
-        W = 1.6    # strip half-width (Re from 0 to 1)
+        VZ = CUES['vise']; NOTES = sorted(VZ['notes']); NT_ = np.array([n[0] for n in NOTES])
+        ENT = [e[0] for e in VZ['entries']]; CR, (B0, B1), LAND, FIN = VZ['crash'], VZ['back'], VZ['land'], VZ['fin']
+        (O0, O1) = VZ['off']
+        SX, W = -4.6, 1.6                      # the strip: Re 0..1, the line Re = 1/2 at SX
+        ZS = list(ZEROS[:14])
+        ZY = lambda gm: -2.3 + (gm - 10) / 52 * 5.9
+        KOFF = 3                               # the 4th zero steps off: its note is the theme's A
+        GX0, GX1 = -0.5, 4.2; GXC = (GX0 + GX1) / 2
+        GV = lambda v: -2.1 + v * 1.25         # the vise: values 0 .. 3.2
+        LEV = [2.6, 2.3, 2.02, 1.77, 1.55, 1.36, 1.2]
+        def off(t): return float(np.interp(t, [O0, O1, B0, B1], [0, 1, 1, 0]))
+        def ceil(t):
+            c = 3.2
+            for e, l in zip(ENT, LEV):
+                if t >= e: c += (l - c) * smooth01((t - e) / 0.35)
+            if t >= CR - 0.25: c += (0.62 - c) * smooth01((t - CR + 0.25) / 0.25)
+            if t >= B0: c += (1.45 - c) * smooth01((t - B0) / (B1 - B0))
+            if t >= LAND: c += (1.13 - c) * smooth01((t - LAND) / 0.5)      # on the line: it rests on the number
+            return c
+        assert LEV[-1] > 1 > 0.62 and len(LEV) == len(ENT)
 
         def draw():
             t = self.G()
@@ -1410,128 +1529,77 @@ class S6(Timed):
             base = smooth01((t - 136.1) / 1.0)
             out = 1 - smooth01((t - 167.6) / 0.8)
             v = base * out
+            o = off(t); beta = 0.5 + 0.28 * o
+            nk = sum(1 for e in ENT if t >= e)
+            pz = lambda k: np.array([SX, ZY(ZS[k]), 0])
+            prog = np.array([SX + (beta - 0.5) * 2 * W, ZY(ZS[KOFF]), 0]); twin = np.array([SX - (beta - 0.5) * 2 * W, ZY(ZS[KOFF]), 0])
+            fin6 = smooth01((t - FIN) / 0.3) * math.exp(-max(0.0, t - FIN) * 1.2)
             if v > 0.005:
                 strip = Rectangle(width=2 * W, height=6.4, stroke_width=1, color=DIM).move_to([SX, 0.65, 0])
                 strip.set_fill(BLUE, opacity=0.05 * v).set_stroke(opacity=0.6 * v)
                 g.add(strip)
-                g.add(Text("0", font=FONT, font_size=24, color=DIM).move_to([SX - W, 4.05 - 0.2, 0]).set_opacity(v))
-                g.add(Text("1", font=FONT, font_size=24, color=DIM).move_to([SX + W, 4.05 - 0.2, 0]).set_opacity(v))
-            # zero-free walls: the proof widens the region with no zeros, from both edges toward the line
-            wr = 0.22 * smooth01((t - 151.3) / 11.9) + 0.28 * smooth01((t - 163.2) / 0.8)
-            if v > 0.005 and wr > 0.002:
-                wo = v * (1 - smooth01((t - 165.5) / 1.2))
-                for x_in, sg in ((SX - W, 1), (SX + W, -1)):
-                    ww = wr * 2 * W
-                    g.add(Rectangle(width=ww, height=6.4, stroke_width=0).set_fill(INK, opacity=0.13 * wo)
-                          .move_to([x_in + sg * ww / 2, 0.65, 0]))
-                    g.add(Line([x_in + sg * ww, -2.55, 0], [x_in + sg * ww, 3.85, 0], color=INK, stroke_width=2).set_stroke(opacity=0.7 * wo))
-                    if ww > 0.3:
-                        g.add(Text("no zeros here", font=FONT, font_size=18, color=INK, slant=ITALIC).rotate(sg * PI / 2)
-                              .move_to([x_in + sg * min(ww, 0.7) / 2, -0.6, 0]).set_opacity(0.75 * wo * smooth01((ww - 0.3) / 0.25)))
-            clim = smooth01((t - 163.2) / 0.4)
-            glow = 1 + 2 * clim * math.exp(-max(0, t - 163.2) * 1.5)
-            if v > 0.005:
-                g.add(Line([SX, -2.55, 0], [SX, 3.85, 0], color=GOLD, stroke_width=2.5 * glow).set_stroke(opacity=v))
-                for i, gm in enumerate(ZEROS[:60]):
-                    y = -2.45 + (gm - 10) / 150 * 6.2
-                    if y > 3.8: break
-                    g.add(Dot([SX, y, 0], radius=0.045, color=INK).set_opacity(v))
-            beta0 = 0.78
-            rog_in = smooth01((t - 137.2) / 1.5)
-            beta = beta0 if t < 163.2 else 0.5  # it never walks back: it cannot exist
-            ry = 1.3
-            if rog_in > 0 and v > 0.005:
-                col = interpolate_color(ManimColor(RED), ManimColor(GOLD), clim)
-                ent = max([math.exp(-(t - e) * 3) for e in CUES['fugue_entries'] if t >= e] + [0])
-                beat = 0.5 + 0.5 * math.cos(2 * math.pi * CUES['rogue_beat_hz'] * (t - 151.3)) if 151.3 <= t < 163.2 else 1.0
-                bl = smooth01((t - 151.3) / 11.9)
-                jit = sum(math.exp(-(t - h_) * 12) * (1 if int(h_ * 5) % 2 else -1) for h_, _a in CUES['squeeze_hits'] if 0 <= t - h_ < 0.5)
-                for xr, r0, op0 in ((beta, 0.15, 1.0), (1 - beta0, 0.11, 0.5)):   # the supposed zero and its mirror
-                    pos = [SX + (xr - 0.5) * 2 * W + 0.05 * jit, ry, 0]
-                    g.add(DashedVMobject(Circle(radius=r0 + 0.1 * ent + 0.05 * bl * beat, color=col, stroke_width=2.5), num_dashes=10)
-                          .move_to(pos).set_stroke(opacity=op0 * rog_in * v * (1 - clim)))
-                    g.add(Dot(pos, radius=r0 * 0.6, color=col).set_opacity(op0 * rog_in * v * (1 - clim) * (0.25 + 0.6 * bl * beat)))
-                if 163.2 <= t < 164.8:   # shatters
-                    k_ = (t - 163.2) / 1.6
-                    for xr in (beta0, 1 - beta0):
-                        for j in range(10):
-                            an_ = 2 * math.pi * j / 10 + 0.3
-                            cx, cy = SX + (xr - 0.5) * 2 * W + (0.15 + 1.4 * k_ ** 0.6) * math.cos(an_), ry + (0.15 + 1.4 * k_ ** 0.6) * math.sin(an_)
-                            g.add(Arc(radius=0.15, start_angle=an_ - 0.25 + 3 * k_, angle=0.5, color=RED, stroke_width=2.5)
-                                  .move_to([cx, cy, 0]).set_stroke(opacity=(1 - k_) * v))
-                if ent > 0.02:
-                    g.add(Circle(radius=0.15 + 0.9 * (1 - ent), color=col, stroke_width=2).move_to([SX + (beta - 0.5) * 2 * W, ry, 0]).set_stroke(opacity=0.7 * ent * v))
-                g.add(Text("off the line", font=FONT, font_size=24, color=col).move_to(
-                    [SX + (beta - 0.5) * 2 * W + 0.75, ry + 0.35, 0]).set_opacity(rog_in * v * (1 - clim)))
-            X0, X1 = -1.6, 6.6
-            Y = 0.55
-            pan = smooth01((t - 140.0) / 1.5) * out
-            if pan > 0:
-                vs = np.linspace(0.0, 1, 500)
-                xx = 1 + 99 * vs
-                X = lambda q: X0 + q * (X1 - X0)
-                S = 1.55
-                env = S * np.sqrt(xx) / 10
-                for sgn in (1, -1):
-                    g.add(VMobject(stroke_width=2, stroke_color=GOLD).set_points_as_corners(
-                        [np.array([X(q), Y + sgn * e, 0]) for q, e in zip(vs, env)]).set_stroke(opacity=0.85 * pan))
-                g.add(Text("√x", font=FONT, font_size=30, color=GOLD).move_to([X1 + 0.3, Y + S + 0.1, 0]).set_opacity(pan))
-                grow = sum(smooth01((t - e) / 0.7) for e in CUES['fugue_entries']) / 4
-                sq = smooth01((t - 151.3) / 11.6)
-                shake = 0.0; acc = 0.0
-                for h_, ac_ in CUES['squeeze_hits']:
-                    if 0 <= t - h_ < 0.4:
-                        k_ = math.exp(-(t - h_) * 14) * (1.6 if ac_ else 0.7)
-                        shake += 0.05 * k_ * (1 if int(h_ * 5) % 2 else -1); acc = max(acc, k_)
-                top = 3.0 - (3.0 - S) * sq
-                # SI's walk, the right way up: the running total of the signs up to 100, drawn to the same scale as sqrt(x).
-                # A zero off the line at beta swells it by n^(beta - 1/2) (an illustration of its size), one step per fugue entry.
-                # From the first theta lift, a pen draws the real walk, reaching each square on its entry; the swollen one fades.
-                ks = np.arange(1, 101)
-                xs = np.minimum(np.c_[ks, ks + 1].ravel()[:-1], 100)
-                lft = smooth01((t - 151.3) / 0.6)
-                walk = lambda yb_: [np.array([X((a_ - 1) / 99), Y + b_, 0]) for a_, b_ in zip(xs, np.repeat(yb_, 2)[:-1])]
-                ghost = pan * (0.45 + 0.55 * grow) * (1 - 0.65 * lft) * (1 - clim)
-                if ghost > 0.005:
-                    yr = np.clip(S * M6[1:] * ks ** ((beta0 - 0.5) * grow) / 10, -(top - 0.02), top - 0.02)
-                    g.add(VMobject(stroke_width=2.6, stroke_color=RED).set_points_as_corners(walk(yr)).set_stroke(opacity=ghost))
-                    if lft < 1:
-                        g.add(Dot([X(1), Y + yr[-1], 0], radius=0.055, color=RED).set_opacity(ghost * (1 - lft)))
-                if lft > 0:
-                    nc = max(1, min(100, int(100 ** min(1.0, max(0.0, (t - 151.3) / 11.9)) + 1e-6)))
-                    yw = S * M6[1:nc + 1] / 10
-                    pw = walk(np.r_[yw, np.zeros(100 - nc)])[:max(2, 2 * nc - 1)]
-                    g.add(VMobject(stroke_width=2.8, stroke_color=INK).set_points_as_corners(pw).set_stroke(opacity=pan * lft))
-                    g.add(Dot([X((nc - 1) / 99), Y + yw[-1], 0], radius=0.06, color=INK).set_opacity(pan * lft))
-                pop = window(t, 151.0, 166.0, 0.8) * out
-                if pop > 0:
-                    g.add(Line([X0, Y + top + shake, 0], [X1, Y + top + shake, 0], color=BLUE, stroke_width=5 + 6 * acc).set_stroke(opacity=pop))
-                    g.add(Line([X0, Y - top - shake, 0], [X1, Y - top - shake, 0], color=GREEN, stroke_width=5 + 6 * acc).set_stroke(opacity=pop))
-                    g.add(Text("ceiling  ·  how loud it can be", font=FONT, font_size=24, color=BLUE, slant=ITALIC).move_to(
-                        [X0 + 1.9, Y + top + 0.28, 0]).set_opacity(pop * window(t, 151.5, 166, 0.8)))
-                    g.add(Text("floor  ·  whole numbers", font=FONT, font_size=24, color=GREEN, slant=ITALIC).move_to(
-                        [X1 - 1.4, Y - top - 0.3, 0]).set_opacity(pop * window(t, 157.0, 166, 0.8)))
-                # the chain of theta lifts: x runs 1 -> 100, one lift at every square, so floor(sqrt(x)) of them so far
-                lf = window(t, 151.3, 166.0, 0.6) * out
-                if lf > 0.005:
-                    xc = 100 ** min(1.0, max(0.0, (t - 151.3) / 11.9))
-                    nl = int(math.isqrt(int(xc + 1e-6)))
-                    for k in range(1, 11):
-                        on = k <= nl
-                        fl = math.exp(-max(0.0, t - (151.3 + 11.9 * math.log10(k))) * 4) if on else 0.0
-                        g.add(Dot([X((k * k - 1) / 99), Y, 0], radius=0.05 + 0.06 * fl, color=GOLD if on else DIM)
-                              .set_opacity(lf * (1 if on else 0.5)))
-                        g.add(Text(str(k * k), font=FONT, font_size=14, color=GOLD if on else DIM)
-                              .move_to([X((k * k - 1) / 99) + (0.12 if k == 1 else 0), Y - top + 0.22, 0]).set_opacity(lf * (0.9 if on else 0.45)))
-                    if t < 163.2:
-                        g.add(Line([X((xc - 1) / 99), Y - 0.12, 0], [X((xc - 1) / 99), Y + 0.12, 0], color=INK, stroke_width=2).set_stroke(opacity=lf))
-                    g.add(Text(f"x = {min(100, int(xc))}   ·   theta lifts: {min(10, nl)}", font=FONT, font_size=22, color=GOLD, slant=ITALIC)
-                          .move_to([X1 - 2.2, Y + top + 0.28, 0]).set_opacity(lf))
-                    g.add(Text("the simplest theta:  1 + 2q + 2q⁴ + 2q⁹ + 2q¹⁶ + …", font=FONT, font_size=19, color=DIM, slant=ITALIC)
-                          .move_to([X0 + 2.3, Y - top - 0.3, 0]).set_opacity(lf * 0.85 * window(t, 156.0, 166.0, 0.8)))
-            if 163.2 <= t < 165.5:
-                f = math.exp(-(t - 163.2) * 2.2)
-                g.add(Rectangle(width=16, height=9, stroke_width=0).set_fill(GOLD, opacity=0.18 * f))
+                for x_, tx in ((SX - W, "0"), (SX, "½"), (SX + W, "1")):
+                    g.add(Text(tx, font=FONT, font_size=22, color=GOLD if tx == "½" else DIM).move_to([x_, -2.78, 0]).set_opacity(v))
+                g.add(Line([SX, -2.55, 0], [SX, 3.85, 0], color=GOLD, stroke_width=2.5 * (1 + 2.5 * fin6)).set_stroke(opacity=v))
+                for k, gm in enumerate(ZS):
+                    if k == KOFF and o > 0.01:
+                        continue
+                    sing = max([math.exp(-(t - n_[0]) * 4) for n_ in NOTES if n_[3] == k and n_[2] in ('theme', 'off', 'home') and 0 <= t - n_[0] < 1] + [0])
+                    g.add(Dot(pz(k), radius=0.05 + 0.05 * sing, color=GOLD if k < 8 else INK).set_opacity(v * (0.95 if k < 8 else 0.6)))
+                if o > 0.01:                                   # the zero off the line: it swells (x^beta); its mirror fades
+                    gr = 1 + 0.12 * nk if t < CR + 0.1 else 1.84
+                    col = interpolate_color(ManimColor(GOLD), ManimColor(RED), min(1.0, o * 1.5))
+                    g.add(DashedLine(twin, prog, color=RED, stroke_width=1.2).set_stroke(opacity=0.45 * v * o))
+                    g.add(Dot(prog, radius=0.06 + 0.11 * o * gr, color=col).set_opacity(v))
+                    g.add(Circle(radius=0.08 * o / (1 + 0.25 * nk), color=RED, stroke_width=1.5).move_to(twin).set_stroke(opacity=0.85 * v * o))
+                    lab = v * smooth01((o - 0.3) / 0.5)
+                    g.add(Text("off the line: its note, A", font=FONT, font_size=20, color=RED, slant=ITALIC)
+                          .next_to(prog, RIGHT, buff=0.2 + 0.11 * o * gr).set_opacity(lab))
+                    g.add(Text("its mirror", font=FONT, font_size=18, color=RED, slant=ITALIC).next_to(twin, LEFT, buff=0.15).set_opacity(0.8 * lab))
+            # the vise
+            va = smooth01((t - 141.8) / 1.0) * out
+            if va > 0.005:
+                g.add(Rectangle(width=GX1 - GX0, height=GV(1) - GV(0), stroke_width=0).set_fill("#2a1e24", opacity=va).move_to([GXC, (GV(0) + GV(1)) / 2, 0]))
+                g.add(Text("no whole number here", font=FONT, font_size=20, color=DIM, slant=ITALIC).move_to([GXC, (GV(0) + GV(1)) / 2, 0]).set_opacity(va))
+                g.add(Line([GX0, GV(0), 0], [GX1, GV(0), 0], color=DIM, stroke_width=1.2).set_stroke(opacity=va))
+                g.add(Line([GX0, GV(1), 0], [GX1, GV(1), 0], color=INK, stroke_width=4).set_stroke(opacity=va))
+                g.add(Text("0", font=FONT, font_size=22, color=DIM).move_to([GX0 - 0.25, GV(0), 0]).set_opacity(va))
+                g.add(Text("1", font=FONT, font_size=26, color=INK).move_to([GX0 - 0.25, GV(1), 0]).set_opacity(va))
+                g.add(Text("floor: a whole number, not 0", font=FONT, font_size=18, color=INK, slant=ITALIC)
+                      .move_to([0, GV(1) - 0.24, 0]).align_to([GX1 + 0.25, 0, 0], LEFT).set_opacity(0.8 * va))
+                c = ceil(t); yc = GV(c); cc = RED if c < 1 else BLUE
+                hit = max([math.exp(-(t - e) * 4) for e in ENT if t >= e] + [0])
+                g.add(Rectangle(width=GX1 - GX0, height=0.13, stroke_width=0).set_fill(cc, opacity=0.85 * va).move_to([GXC, yc + 0.065, 0]))
+                if hit > 0.02 and t < CR:
+                    g.add(Rectangle(width=GX1 - GX0, height=0.13, color=GOLD, stroke_width=2.5).move_to([GXC, yc + 0.065, 0]).set_stroke(opacity=hit * va))
+                g.add(Text("ceiling: what calculus allows", font=FONT, font_size=18, color=cc, slant=ITALIC)
+                      .move_to([0, max(yc, GV(1)) + 0.3, 0]).align_to([GX1 + 0.25, 0, 0], LEFT).set_opacity(0.8 * va))
+                if nk:
+                    g.add(Text(f"theta lifts: {nk}", font=FONT, font_size=22, color=GOLD, slant=ITALIC).move_to([GXC, GV(3.2) + 0.45, 0])
+                          .set_opacity(va * (1 - window(t, CR, LAND, 0.3))))
+                vis = 1.0 if t < CR else smooth01((t - (B1 - 0.6)) / 0.6)
+                g.add(Dot([GXC, GV(1) + 0.17, 0], radius=0.15, color=GOLD).set_opacity(va * vis))
+                cr = window(t, CR - 0.04, B0 + 0.3, 0.15)
+                if cr > 0:
+                    g.add(Rectangle(width=GX1 - GX0 + 0.12, height=GV(1.7) - GV(0) + 0.1, color=RED, stroke_width=3.5)
+                          .move_to([GXC, (GV(1.7) + GV(0)) / 2, 0]).set_stroke(opacity=cr))
+                    g.add(Text("no room", font=FONT, font_size=34, color=RED).move_to([GXC, GV(1.7) + 0.35, 0]).set_opacity(cr))
+                g.add(Text("the shape of the proof, not its numbers", font=FONT, font_size=16, color=DIM, slant=ITALIC)
+                      .move_to([GXC, GV(0) - 0.3, 0]).set_opacity(0.85 * va))
+            if fin6 > 0.01:
+                g.add(Rectangle(width=16, height=9, stroke_width=0).set_fill(GOLD, opacity=0.16 * fin6))
+            # threads: every note from where it comes from, down to its key
+            i0, i1 = int(np.searchsorted(NT_, t - 0.6)), int(np.searchsorted(NT_, t + 0.01))
+            for t0, mm, kind, k in NOTES[i0:i1]:
+                if kind == 'theme': pos, col, w_ = pz(k), GOLD, 1.6
+                elif kind in ('off', 'home'): pos, col, w_ = prog, RED, 1.6 + 0.35 * nk
+                elif kind == 'twin': pos, col, w_ = twin, RED, 1.0
+                elif kind == 'pedal': pos, col, w_ = np.array([GXC, GV(1), 0]), INK, 1.4
+                elif kind == 'crash': pos, col, w_ = np.array([GXC, GV(ceil(t)), 0]), RED, 2.2
+                else: pos, col, w_ = np.array([SX, 0.65, 0]), GOLD, 1.8
+                if kind == 'pedal' and va < 0.02:      # the floor's thread only once the floor is drawn
+                    continue
+                self.thread(g, t, t0, mm, pos, col, op=out * (va if kind == 'pedal' else 1), width=w_, life=0.9 if kind in ('crash', 'fin') else 0.5)
             fin = smooth01((t - 168.2) / 0.9)
             if fin > 0:
                 x_ = smooth01((t - 171.8) / 0.4)
@@ -1677,15 +1745,28 @@ class SR(Timed):
                 g.add(Dot([xa, ya, 0], radius=0.11 + 0.08 * fl, color=GOLD).set_opacity(0.35 * base * lf))
                 g.add(Dot([xa, ya, 0], radius=0.06, color=GOLD).set_opacity(0.95 * base * lf))
             sw = CUES.get('rep_sweep')
+            runs = CUES.get('rep_runs', []); RJ = {r[2] for r in runs}
+            for r0, rd, _j in runs:                      # the last chords: the steps on the piano, x running with sqrt(x)
+                ph = (t - r0) / rd
+                if 0 <= ph <= 1:
+                    xc = XN((math.sqrt(2) + (math.sqrt(60) - math.sqrt(2)) * ph) ** 2)
+                    g.add(Line([xc, YB, 0], [xc, 3.0, 0], color=GOLD, stroke_width=1.4).set_stroke(opacity=0.6 * base))
+            for tp, kk, p_, _j in CUES.get('rep_primes', []):   # each step, down to its note (the k-th harmonic of G1)
+                if 0 <= t - tp < 0.5:
+                    pos = [XN(kk), YB + SY * psi(kk), 0]
+                    fl = math.exp(-(t - tp) * 5)
+                    g.add(Dot(pos, radius=0.05 + 0.1 * fl, color=PCOL.get(p_, RED)).set_opacity(base))
+                    self.thread_at(g, t, tp, pos, PCOL.get(p_, RED), op=base * (1.0 if kk == p_ else 0.55))
             if sw:
-                for tc in chords:
+                for j_, tc in enumerate(chords):
+                    if j_ in RJ: continue
                     ph = (t - tc - 0.05) / sw[2]
                     if 0 <= ph <= 1:
                         xc = XN(sw[0] + (sw[1] - sw[0]) * ph)
                         g.add(Line([xc, YB, 0], [xc, 3.0, 0], color=GOLD, stroke_width=1.4).set_stroke(opacity=0.6 * base))
             g.add(Text("x", font=FONT, font_size=24, color=DIM, slant=ITALIC).move_to([XN(61) + 0.2, YB - 0.05, 0]).set_opacity(base))
             g.add(Text("gold: the stair  ·  white: what the zeros build", font=FONT, font_size=20, color=GOLD, slant=ITALIC)
-                  .move_to([XN(42), YB + 0.45, 0]).set_opacity(0.8 * base * fin))
+                  .move_to([XN(42), YB + 0.45, 0]).set_opacity(0.8 * base * smooth01((t - notes[2] - 0.3) / 0.8)))
             return g
         self.add(redraw(draw))
 
@@ -1761,8 +1842,8 @@ class SI(Timed):
             tk = [m_ * 10 ** e for e in range(5) for m_ in (1, 2, 5) if 0.12 <= m_ * 10 ** e / xm <= 0.97]
             for v in tk[-3:]:
                 g.add(Line([XN(v), Y0 - 0.07, 0], [XN(v), Y0 + 0.07, 0], color=DIM, stroke_width=1.5).set_stroke(opacity=base))
-                g.add(Text(f"{v:,}", font=FONT, font_size=18, color=DIM).move_to([XN(v), -2.25, 0]).set_opacity(base))
-                g.add(DashedLine([XN(v), -2.08, 0], [XN(v), Y0 - 0.1, 0], color=DIM, stroke_width=1, dash_length=0.05).set_stroke(opacity=0.25 * base))
+                g.add(Text(f"{v:,}", font=FONT, font_size=18, color=DIM).move_to([XN(v), -2.13, 0]).set_opacity(base))
+                g.add(DashedLine([XN(v), -1.98, 0], [XN(v), Y0 - 0.1, 0], color=DIM, stroke_width=1, dash_length=0.05).set_stroke(opacity=0.25 * base))
             if n >= 1:
                 if n <= 1200:
                     ks = np.arange(1, n + 1)
@@ -1863,6 +1944,7 @@ class S7(Timed):
             return g
         self.add(redraw(draw))
         self.label("It was in every string, all along.", [0, -2.0, 0], size=46, a=193.4, b=199.0, italic=True, f=1.0)
-        self.label("THE MUSIC OF THE PRIMES", [0, 1.25, 0], size=44, color=GOLD, a=196.4, b=201.5, f=1.0)
+        self.label("SPARKS OF THE PRIMES", [0, 2.45, 0], size=24, color=DIM, a=196.4, b=201.5, f=1.0)
+        self.label("FANTASIA No. 1", [0, 1.25, 0], size=44, color=GOLD, a=196.4, b=201.5, f=1.0)
         self.label("in A-flat minor", [0, -0.25, 0], size=32, color=GOLD, a=197.2, b=201.5, italic=True, f=1.0)
-        self.label("music and film: Bruno Cavalcanti with Claude", [0, -3.05, 0], size=24, color=DIM, a=197.6, b=201.5, italic=True, f=1.0)
+        self.label("music and film: Bruno Cavalcanti with Claude  ·  v1.0", [0, -3.05, 0], size=24, color=DIM, a=197.6, b=201.5, italic=True, f=1.0)

@@ -67,6 +67,13 @@ keep, last = [], -1e9
 for b in sorted(bells, key=lambda b: b['film']):
     if b['film'] - last >= BELL_GAP: keep.append(b); last = b['film']
 for b in keep: b.pop('film'); b.pop('gain')
+# pinned scenes keep an approved tempo even when their captions change (S4: the Bebung, approved 3 Dec 2026)
+PIN = os.path.join(HERE, 'data', 'holds_pin.json')
+if os.path.exists(PIN):
+    pin = json.load(open(PIN)); ps = {e['scene'] for e in pin['tempo']}
+    tempo = [e for e in tempo if e['scene'] not in ps] + pin['tempo']
+    keep = sorted([b for b in keep if b['scene'] not in ps] + pin['bells'], key=lambda b: (ORDER.index(b['scene']), b['at']))
+    report = [r for r in report if r[0] not in ps] + [(e['scene'], 0.01 * sum(e['extra']) * STEP / 0.01, 0) for e in pin['tempo']]
 json.dump({'tempo': tempo, 'bells': keep}, open(os.path.join(HERE, 'data', 'holds.json'), 'w'))
 for nm, e, slow in report:
     print(f"{nm:4} +{e:4.1f}s  slowest {100 * slow:3.0f}% speed")

@@ -1,11 +1,11 @@
-# The Music of the Primes, in A♭ minor
+# Sparks of the Primes: Fantasia No. 1 in A♭ minor
 
-A short film (8:50, 1080p) about the prime numbers, the zeros of Riemann's ζ, and Beethoven's last piano sonatas.
+A short film (9:02, 1080p, English subtitles) about the prime numbers, the zeros of Riemann's ζ, and Beethoven's last piano sonatas.
 There is no narration: the music carries it, and short captions say what you are seeing.
 
 *music and film: Bruno Cavalcanti with Claude*
 
-**Watch it:** [YouTube](https://youtu.be/m-EOUtkP9BY), or the file in the [v1.0 release](https://github.com/brunocanti/musica-dos-primos/releases/tag/v1.0-a-flat-minor)
+**Watch it:** the film and its subtitles are in the [v1.0 release](https://github.com/brunocanti/sparks-of-the-primes/releases/tag/a-flat-minor-v1.0); on YouTube soon, on the Sparks of the Primes channel.
 
 ## An open musical experiment
 
@@ -13,7 +13,7 @@ This is a collaboration between a person and an AI, shared so others can enjoy i
 The code that writes every note and draws every frame is here, so anything you hear or see can be changed.
 
 **Help us get it right.** If a caption says something false, a note sounds wrong, or a picture misleads, please
-[open an issue](https://github.com/brunocanti/musica-dos-primos/issues/new) with the time in the film and what should change. Math corrections matter most.
+[open an issue](https://github.com/brunocanti/sparks-of-the-primes/issues/new) with the time in the film and what should change. Math corrections matter most.
 See [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 **What comes next.** A♭ minor is the first. The plan is to make the music of the primes in every key, all 24 major

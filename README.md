@@ -1,4 +1,4 @@
-# The Music of the Primes
+# Sparks of the Primes
 
 A series of short films about the prime numbers, one for each musical key. No narration: the music carries each
 film, and short captions say what you are seeing. Every claim on screen is meant to be mathematically true.
@@ -9,7 +9,7 @@ film, and short captions say what you are seeing. Every claim on screen is meant
 
 | Key | Film | About | Watch |
 |---|---|---|---|
-| A♭ minor | [keys/a-flat-minor](keys/a-flat-minor) | overtones, the Pythagorean comma, the zeros of ζ, the Riemann Hypothesis; after Beethoven's Op. 110 and Op. 111 | [YouTube](https://youtu.be/m-EOUtkP9BY) · [release](https://github.com/brunocanti/musica-dos-primos/releases/tag/v1.0-a-flat-minor) |
+| A♭ minor | [Fantasia No. 1](keys/a-flat-minor) | overtones, the Pythagorean comma, the zeros of ζ, the Riemann Hypothesis; after Beethoven's Op. 110 and Op. 111 | [v1.0 release](https://github.com/brunocanti/sparks-of-the-primes/releases/tag/a-flat-minor-v1.0) |
 
 Bach's Well-Tempered Clavier walks through all 24 major and minor keys. This project hopes to follow the same road:
 a film in every key, each with its own question about the primes.

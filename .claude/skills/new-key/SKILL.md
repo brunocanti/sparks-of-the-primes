@@ -1,6 +1,6 @@
 ---
 name: new-key
-description: Start a film of "The Music of the Primes" in a new musical key, from claiming the key to the first sound. Use when someone wants to make, claim or plan a film for a key, or asks how to start contributing a whole film.
+description: Start a film of "Sparks of the Primes" (a new Fantasia) in a new musical key, from claiming the key to the first sound. Use when someone wants to make, claim or plan a film for a key, or asks how to start contributing a whole film.
 ---
 
 # Start a new key

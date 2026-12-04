@@ -1,4 +1,4 @@
-"""Soundtrack for 'The Music of the Primes' — late-Beethoven style, timeline in seconds (tempo 60: 1 beat = 1 s).
+"""Soundtrack for 'Sparks of the Primes: Fantasia No. 1 in A♭ minor' — late-Beethoven style, timeline in seconds (tempo 60: 1 beat = 1 s).
 Writes soundtrack.wav (200 s) and cues.json (onset times the visuals sync to)."""
 import json, math, os
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -152,24 +152,32 @@ cues['pianist_span'] = [PA, PIANO_DUR]
 # ---------- S4  70–96  Op. 110 Recitativo, bar 5: the tied A — one key, struck twice (fingers 4 then 3) ----------
 # Czerny / Halle: first note very tenuto, the second re-struck softly and short. Over F7, resolving to Bb minor.
 note(70.4, 21.8, 'F1@+13.7 C2@+15.7', 30); note(70.4, 21.8, 'Eb3@-17.5 A3 C4@+15.7', 26); ped(70.3, 92.2)   # F7 as 4:5:6:7, A untouched
-# Beethoven's Bebung as pianists play it: one A, re-struck without a break, the pulse quickening then easing
-# (tenuto on finger 4, softer on finger 3). The touches are counted 1..23; touches whose count is prime get a
-# small accent - only dynamics, never time - so a perfectly even count shows how unevenly the primes fall.
+# Beethoven's Bebung: one A, re-struck without a break, the pulse quickening then easing. The touches are counted 1..23.
 NT = 23
 isprime = lambda n: n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))
-gaps = [1.2 - 0.72 * math.sin(math.pi * i / (NT - 2)) for i in range(NT - 1)]
+# After Schiff (Wigmore Hall lecture on Op. 110): a tie is normally not struck again, but Beethoven's fingering 4-3 asks
+# for the second note to be heard, softer (the clavichord's Bebung). Over the repetitions he goes from una corda to all
+# the strings and back, "like opening a closed window, then closing it again": the window is the TIMBRE (done in the
+# mix, see UNA below), with the pulse. It opens quicker than it closes. Pairs stay strong-weak: finger 4 tenuto,
+# finger 3 softer and shorter. The primes among the touches are lit only in the picture, never accented.
+PK = 0.38                                                       # where the window is widest
+_u = [(i + 0.5) / (NT - 1) for i in range(NT - 1)]
+WIN = lambda x: math.sin(math.pi / 2 * x / PK) if x < PK else math.cos(math.pi / 2 * (x - PK) / (1 - PK))
+_old = sum(1.2 - 0.72 * math.sin(math.pi * i / (NT - 2)) for i in range(NT - 1))   # keep the old span: the picture's clock
+gaps = [(1.25 - 0.74 * WIN(x)) * (1.12 if i % 2 == 0 else 0.88) for i, x in enumerate(_u)]
+gaps = [g_ * _old / sum(gaps) for g_ in gaps]
 t = 71.0; beb = []
 for n in range(1, NT + 1):
-    sh = math.sin(math.pi * (n - 1) / (NT - 1))                 # crescendo to the middle, then diminuendo
-    v = int(34 + 20 * sh) if n % 2 else int((34 + 20 * sh) * 0.7)
-    if isprime(n):
-        v += 12
+    sh = WIN((n - 1) / (NT - 1))
+    v = int(32 + 22 * sh) if n % 2 else int((32 + 22 * sh) * 0.68)
     gap = gaps[n - 1] if n < NT else 3.0
-    note(t, min(0.9 * gap, 0.85) if n < NT else 3.0, 'A4', v)
+    d = (min(0.95 * gap, 1.0) if n % 2 else 0.6 * gap) if n < NT else 3.0
+    note(t, d, 'A4', v)
     beb.append(t)
     if n < NT:
         t += gap
 cues['bebung'] = beb
+cues['bebung_window'] = [71.0, beb[-1], PK]
 cues['touches'] = beb
 # the waves Riemann found: F7's own overtones roll up softly under the last caption, so the touch fades into sound, not silence
 for k_, nm_ in enumerate(['F1@+13.7', 'C2@+15.7', 'F2@+13.7', 'C3@+15.7', 'Eb3@-17.5', 'F3@+13.7', 'A3', 'C4@+15.7']):
@@ -247,30 +255,62 @@ for i, (b, r) in enumerate(prog):
 # the sieve as a polyrhythm, on the zeros' own clock (log time): every prime keeps its own beat,
 # hitting each of its multiples with its own harmonic of Ab1. A number nobody hits is a new prime: a new voice is born.
 # 6 = 2+3 sounds a fifth, 30 = 2+3+5 the whole major chord; the stair steps only where one prime plays alone (p^k).
-UT = 99                                     # Eb7: never sounded itself; prime p sings Eb7 / p
-cues['undertone_root'] = UT
-# 2, 3, 5, 7 sing (Eb, Ab, Cb, F+31: the Arioso's own Ab minor and its 7th); a number made of them sounds them together.
-# Bigger primes are born on their own note too, one no piano key has (moved up octaves so it stays clear),
-# softly, once; after that their multiples are beats, a soft touch on Eb5, a tone the chord already holds.
+# (Revised after Schiff's reading, 3 Dec 2026. Before, every prime sang a fixed Eb7/p whatever the Arioso's chord was,
+# in the melody's own register and off its pulse: 45 of 96 notes were outside the chord sounding with them.)
+# Now each prime sings a ratio of the chord of its moment: over a major chord p times its root, under a minor chord its
+# fifth divided by p (the undertones of the fifth are the minor chord itself). So 2 and 3 are always the chord's octave
+# and fifth, 5 its third, 7 the natural seventh (a chord tone of the dominant sevenths). All of it in one octave above
+# the melody (a soft bell register), so the lament keeps its own space; times sit on the Arioso's 64th-note grid
+# (P3/4, at most 47 ms off the log-time clock, ~1.4 frames once stretched).
+# Bigger primes are born between the keys, then lean onto the nearest chord tone: an appoggiatura, out and home.
+# After that their multiples are beats: a very soft touch on the chord's root, up high.
+_PCN = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+_SH = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+def _pc(nm):
+    s = nm.rstrip('0123456789'); return (_PCN[s[0]] + s[1:].count('#') - s[1:].count('b')) % 12
+def chord_at(t):
+    i = max(0, min(len(prog) - 1, int((t - 96.3) // CH))); b, r = prog[i]
+    root = _pc(b); pcs = {root} | {_pc(x) for x in r.split()}
+    return b[:-1], root, ((root + 3) % 12 in pcs and (root + 4) % 12 not in pcs), pcs
+BELL = (84, 96)
+def _fold(x, lo=BELL[0], hi=BELL[1]):
+    while x < lo: x += 12
+    while x >= hi: x -= 12
+    return x
+def prime_pitch(p, t):
+    rn, root, minor, pcs = chord_at(t)
+    x = (root + 7 - 12 * math.log2(p)) if minor else (root + 12 * math.log2(p))
+    return _fold(x), rn, root, pcs
+_NM = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'C♭']
+def _label(x):
+    mi = round(x); dv = int(round(100 * (x - mi)))
+    return _NM[mi % 12] + (f" {dv:+d}¢".replace('-', '−') if abs(dv) >= 3 else ''), abs(dv)
+UT = 99                                     # Eb7: the variations (SV) still sing Eb7 / p
+cues["undertone_root"] = UT
+Q16 = P3 / 4
+cues['prime_names'] = {}
 for n in range(2, 61):
     fac = [p for p in range(2, n + 1) if n % p == 0 and all(p % q for q in range(2, int(p ** .5) + 1))]
     t_ = PP0 + PPD * (math.log(n) - 0.55) / 3.55
+    t_ = 96.3 + round((t_ - 96.3) / Q16) * Q16
     for p in fac:
         born = p == n
+        x_, rn, root, pcs = prime_pitch(p, t_)
+        if born:
+            lb, dv = _label(x_); cues['prime_names'][str(p)] = lb + (' · no key' if dv >= 40 else '')
         if p <= 7:
-            x_ = UT - 12 * math.log2(p); mi = round(x_); c_ = 100 * (x_ - mi)
-            v = 36 if born else (28 if len(fac) > 1 else 24)
-            d = 1.6 if born else min(1.0, 0.5 + 8 / n)
-        elif born:
-            x_ = UT - 12 * math.log2(p)
-            while x_ < 54: x_ += 12
             mi = round(x_); c_ = 100 * (x_ - mi)
-            v, d = (26, 1.6) if p <= 13 else (22, 1.2)
+            v = 34 if born else (25 if len(fac) > 1 else 22)
+            d = 1.6 if born else min(1.0, 0.5 + 8 / n)
+            EV.append((t_, d, mi, v, c_)); TAGS[(round(t_, 4), mi)] = p
+        elif born:
+            mi = round(x_); c_ = 100 * (x_ - mi); v = 26 if p <= 13 else 22
+            EV.append((t_, 0.32, mi, v, c_)); TAGS[(round(t_, 4), mi)] = p
+            tg = min((k for k in range(BELL[0] - 2, BELL[1] + 3) if k % 12 in pcs), key=lambda k: abs(k - x_))
+            note(t_ + 0.24, 1.1, pure(rn, _SH[tg % 12] + str(tg // 12 - 1)), v - 4)
         else:
-            mi, c_ = 75, 0.0
-            v = 30 if born else 19
-            d = 0.35
-        EV.append((t_, d, mi, v, c_)); TAGS[(round(t_, 4), mi)] = p
+            mi = _fold(root, 96, 108)
+            EV.append((t_, 0.25, mi, 14, JI[0])); TAGS[(round(t_, 4), mi)] = p
 
 def tune_to(t, nm):              # the melody tunes itself to the chord it falls on
     for a, b_, rt in ROOTS:
@@ -289,71 +329,70 @@ cues['arioso_end'] = t
 
 # poi a poi: repeated dominant chord, accelerating, crescendo
 LONG = os.environ.get('LONG') == '1'          # the long version: S5 rests on its last chord, the variations follow
-def poi(tt_, end, gap_=0.55, v0=26):
+def poi(tt_, end, gap_=0.55, v0=26, floor=0.14, ratio=0.86, vmax=64):
     k_ = 0
     while tt_ < end:
-        note(tt_, gap_ * 0.8, 'G3 Bb3 Db4 Eb4', min(64, v0 + 6 * k_)); note(tt_, gap_ * 0.8, 'Eb2', min(60, v0 - 2 + 5 * k_))
-        tt_ += gap_; gap_ = max(0.14, gap_ * 0.86); k_ += 1
+        note(tt_, gap_ * 0.8, 'G3 Bb3 Db4 Eb4', min(vmax, v0 + 6 * k_)); note(tt_, gap_ * 0.8, 'Eb2', min(vmax - 4, v0 - 2 + 5 * k_))
+        tt_ += gap_; gap_ = max(floor, gap_ * ratio); k_ += 1
 if not LONG: poi(133.9, 136.3)
 
 # ---------- S6  136–176  poi a poi di nuovo vivente: fugato on the zeta motif, con brio (contained) ----------
 subj = ['Ab3', 'Eb4', 'Gb4', 'A4', 'Cb5', 'Db5', 'D5', 'Eb5']
 def transpose(names, semi):
     return [pitch.Pitch(m and n[0] + n[1:].replace('b', '-')).transpose(semi).nameWithOctave.replace('-', 'b') for n in names]
-entries = [(136.5, 0, 58), (139.6, 7, 66), (142.7, -12, 74), (145.8, 12, 82)]
-cues['fugue_entries'] = [e[0] for e in entries]
-Z8 = json.load(open(os.path.join(HERE, 'data', 'zeros.json')))[:8]
-ZC = [100 * (12 * math.log2(z / Z8[0]) - st) for z, st in zip(Z8, [0, 7, 10, 13, 15, 17, 18, 19])]
-for n_, (t0, semi, v) in enumerate(entries):
-    s = transpose(subj, semi)
-    for i, nm in enumerate(s):   # every entry on the keys (the raw zero ratios sounded like a wrong note)
-        note(t0 + 0.3 * i, 0.28, nm, v + (14 if i == 0 else 0))
-    if n_ == len(entries) - 1:
-        note(t0 + 0.3 * 8, 151.2 - (t0 + 0.3 * 8), s[-1], v - 18)  # last entry: held dominant pedal
-    else:
-        for j, nm in enumerate(s[::-1][:8]):  # countersubject: the subject turned back on itself
-            note(t0 + 2.4 + 0.35 * j, 0.32, nm, v - 20)
-# driving LH: Eb octaves in eighths under the fugato (Op. 111 fire)
-t = 139.6
-while t < 151.2:
-    v = int(50 + 30 * (t - 139.6) / 11.6)
-    note(t, 0.22, 'Eb1 Eb2', v); t += 0.25
-# con brio ed appassionato: diminished sevenths, octave leaps, sf accents
-sq = [('F1 F2', 'Ab4 B4 D5 F5'), ('D1 D2', 'Ab4 B4 D5 F5'), ('Db1 Db2', 'Ab4 Db5 F5 Ab5'), ('Bb0 Bb1', 'G4 Bb4 Db5 E5'),
-      ('Eb1 Eb2', 'A4 C5 Eb5 Gb5'), ('Eb1 Eb2', 'G4 Bb4 Db5 Eb5')]
-# the proof's chain of theta lifts, about sqrt(x) of them: x runs 1 -> 100 (log time) and the subject enters again each
-# time x passes a square, so the entries heard so far are exactly floor(sqrt(x)). The squares are the exponents of the
-# simplest theta, 1 + 2q + 2q^4 + 2q^9 + ... The 10th square, x = 100, is the climax.
-cues['squeeze_start'] = 151.3
-cues['squeeze_hits'] = []
-lifts = [151.3 + 11.9 * math.log10(n) for n in range(1, 10)]
-cues['lifts'] = [round(a, 3) for a in lifts]
-LT = [0, 7, -5, 12, 0, 7, -5, 12, 7]
-for n_, tl in enumerate(lifts):
-    nx = lifts[n_ + 1] if n_ + 1 < len(lifts) else 163.2
-    q = max(0.11, min(0.28, (nx - tl) / 6)); v = int(66 + 4 * n_)
-    for i, nm in enumerate(transpose(subj, LT[n_])):
-        if tl + q * i < 163.1: note(tl + q * i, q * 0.9, nm, v + (12 if i == 0 else 0))
-    l, r = sq[n_ % len(sq)]
-    note(tl, max(0.3, nx - tl - 0.05), l, v); note(tl, 0.3, r, v - 12)
-    cues['squeeze_hits'].append([round(tl, 3), 1])
-t, i = 151.5, 0
-while t < 162.9:                                   # con brio underneath: the harmony of the current lift, in eighths
-    k = sum(1 for a in lifts if a <= t) - 1
-    note(t, 0.18, sq[k % len(sq)][1], int(36 + 30 * (t - 151.3) / 11.9))
-    if i % 2 == 0: cues['squeeze_hits'].append([round(t, 3), 0])
-    t += 0.2; i += 1
-cues['squeeze_hits'].sort()
-# the rogue voice: an Eb6 on each accent, stubbornly ~35 cents sharp; it never comes into tune, it just stops existing
-for h, acc in cues['squeeze_hits']:
-    if acc:
-        note(h, 0.75, 'Eb6', min(110, 58 + int(36 * (h - 151.3) / 11.6)), cents=35.0)
-# climax: integers rocket in Ab major, fff
-rocket = ['Ab2', 'Ab3', 'Eb4', 'Ab4', 'C5', 'Eb5', 'Gb5', 'Ab5', 'C6', 'Eb6']
-cues['climax'] = 163.2
-for i, nm in enumerate(rocket):
-    note(163.2 + 0.16 * i, 4.5 - 0.16 * i, nm, 118)
-note(163.2, 4.6, 'Ab0 Ab1', 120); ped(163.1, 167.8)
+# THE VISE (Dec 2026). Every note is a zero's or the pedal's. Subject = the zeros' theme, right way up (SI had it
+# upside down). A zero off the line keeps its height (its pitch) but its wave grows like x^beta: its note, the 4th
+# (A, the 4th zero), gets louder at every entry, and its mirror twin (1 - beta, same height) is the same note as a
+# fading echo. Each theta lift is one entry; entries start on the theme read backwards (Eb5 D5 Db5 B4 A4 Gb4 Eb4),
+# so the ceiling falls toward the first zero's note, A-flat, which is the pedal (the floor). Off the line, it
+# overshoots to G against A-flat (the crash: below 1); back on the line it lands on A-flat in unison with the floor.
+# Then A-flat major, fortissimo: how Op. 110 ends (Schiff). The shape of the proof, not its numbers.
+Z8V = json.load(open(os.path.join(HERE, 'data', 'zeros.json')))[:8]; Z8 = Z8V   # SZ uses Z8 too
+VSEMI = [round(12 * math.log2(z / Z8V[0])) for z in Z8V]
+assert VSEMI == [0, 7, 10, 13, 15, 17, 18, 19]                       # the zeros' theme, from their heights
+VTH = [56 + s_ for s_ in VSEMI]                                       # Ab3 Eb4 Gb4 A4 B4 Db5 D5 Eb5
+VN, VOFF = 0.3, 3                                                     # one note (SI's poi lands on 0.3 s); the 4th zero steps off
+NN_ = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+mn = lambda mm: f"{NN_[mm % 12]}{mm // 12 - 1}"
+V = {'notes': []}                                                     # [t, midi, kind, zero index]: the picture's threads
+def vkey(t_, d_, mm, v_, kind, k=-1):
+    note(t_, d_, mn(mm), int(max(1, min(127, v_)))); V['notes'].append([round(t_, 4), mm, kind, k])
+def ventry(t0, start, v, swell=0.0, twin=0.0, n=VN):
+    sh = start - VTH[0]
+    for i, mm in enumerate(VTH):
+        vv = v + (10 if i == 0 else 0)
+        if i == VOFF and swell > 0:
+            vv = v + 34 * swell
+            if twin > 0: vkey(t0 + i * n + 0.13, n * 1.2, mm + sh, v * 0.55 * twin, 'twin', i)
+        vkey(t0 + i * n, n * 1.15, mm + sh, vv, 'off' if (i == VOFF and swell > 0) else 'theme', i)
+    return t0 + len(VTH) * n
+def vpedal(t_, d_, v_):
+    vkey(t_, d_, 32, v_, 'pedal'); vkey(t_, d_, 44, v_, 'pedal')
+vpedal(136.4, 2.7, 34); ventry(136.5, 56, 46)                         # the theme alone: every zero on the line
+V['off'] = [139.2, 141.6]
+vpedal(139.2, 2.8, 38); ventry(139.4, 56, 48, swell=0.6, twin=1.0)    # suppose: the 4th zero steps off
+ped(136.4, 141.9)
+V['entries'] = []; t_ = 142.1
+GAPS = [2.6, 2.45, 2.3, 2.15, 2.0, 1.9]                               # the lifts come closer: stretto
+for j, st in enumerate(VTH[::-1][:7]):
+    end_ = ventry(t_, st, 46 + 6 * j, swell=0.6 + 0.4 * j / 6, twin=1 - 0.8 * j / 6)
+    vpedal(t_, end_ - t_ + 0.1, 42 + 5 * j)
+    V['entries'].append([round(t_, 4), st])
+    t_ = t_ + GAPS[j] if j < len(GAPS) else end_ + 0.2
+ped(142.0, t_ - 0.05)
+V['crash'] = CR6 = round(t_, 4)                                       # off the line: past the floor, G against A-flat
+for mm in (55, 56, 44, 32, 67, 68): vkey(CR6, 1.3, mm, 112, 'crash')
+ped(CR6, CR6 + 1.2)
+V['back'] = [CR6 + 1.5, CR6 + 3.9]                                    # silence; the zero slides home
+for k_, (dt_, vv) in enumerate(((0.2, 40), (1.3, 30), (2.4, 24))): vkey(CR6 + 1.5 + dt_, 1.3, 69, vv, 'home', VOFF)
+V['land'] = LD6 = round(CR6 + 4.1, 4)                                 # on the line: the theme lands on A-flat, the floor
+vpedal(LD6 - 0.02, 2.6, 70); end_ = ventry(LD6, 56, 74); ped(LD6, end_ + 0.1)
+V['fin'] = FN6 = round(end_ + 0.3, 4)
+assert FN6 + 3.0 < 168.2, FN6                                          # room for the fortissimo before the chorale
+for mm in (32, 44, 51, 56, 60, 63, 68, 72, 75, 80): vkey(FN6, 168.1 - FN6, mm, 118, 'fin')   # A-flat major: the theme's fifth + C
+for mm in (84, 87, 92): vkey(FN6 + 0.12, 168.0 - FN6, mm, 104, 'fin')
+ped(FN6, 168.1)
+cues['vise'] = V
 # quiet chorale (Nov 2026)
 # home, the dominant (G rises to Ab), its mirror about the Ab-Eb axis (Fb falls to Eb), home: s <-> 1 - s
 # each root moves by a pure interval and common tones stay exactly put; the loop of S2 in reverse closes the comma
@@ -451,21 +490,48 @@ for i, (b, r) in enumerate(prog[:12]):
     b2 = transpose([b], -1)[0]; r2 = ' '.join(transpose(r.split(), -1)); rt = b2[:-1]
     sf_ = 0.8 if i == 0 else 1.0   # the first chord resolves the bridge's D7 softly
     note(t0, CH * 0.98, b2, round(24 * sf_))
-    for k in range(6):
-        note(t0 + k * P3, P3 * 0.7, pure(rt, r2), round((14 + (4 if k == 0 else 0)) * sf_))
+    for k in (1, 2, 4, 5):                       # Schiff: a heartbeat off the beat (lub on the 2nd sixteenth, dub on the 3rd)
+        note(t0 + k * P3, P3 * 0.6, pure(rt, r2), round((15 if k % 3 == 1 else 11) * sf_))
     ped(t0, t0 + CH - 0.05)
 RCH = [(s_ + CH * i, transpose([b], -1)[0][:-1]) for i, (b, r) in enumerate(prog[:12])]
 t = s_ + 0.3; cues['rep_notes'] = []
-for nm, d in mel[:13]:                           # klagend: every note let go early, a sigh between
+SOB = [.82, .36, .64, .3, .74, .44, .32, .7, .52, .27, .66, .4, .86]   # ermattet: broken by rests, irregular, like sobs
+for (nm, d), sb in zip(mel[:13], SOB):
     rt = [c for a, c in RCH if a <= t + 1e-6][-1]
-    cues['rep_notes'].append(t); note(t, d * 0.55, pure(rt, transpose([nm], -1)[0]), 30 if not cues['rep_notes'][:-1] else 38); t += d
+    cues['rep_notes'].append(t); note(t, d * sb, pure(rt, transpose([nm], -1)[0]), 30 if not cues['rep_notes'][:-1] else 38); t += d
 VOC = ['B3 D4 G4', 'D4 G4 B4', 'G4 B4 D5', 'B4 D5 G5', 'D5 G5 B5']
 cues['rep_chords'] = []
 for j in range(10):                             # the chords come back to life: N = 1, 2, 4, ... 512 zeros
     t0 = RA + 28.4 + 1.6 * j; cues['rep_chords'].append(t0)
     note(t0, 1.5, pure('G', 'G1 G2'), 22 + 4 * j); note(t0, 1.5, pure('G', VOC[j // 2]), 20 + 5 * j); ped(t0, t0 + 1.55)
+# The last two chords (256 and 512 zeros: the stair is sharp again) play the stair's steps on the piano instead of the
+# sine sweep: at every prime power p^k up to 60 the slope psi' has a step of height log p, heard as the (p^k)-th
+# harmonic of G1, the same point the sweep passed. 2, 3, 5 land on G, D, B: the chord coming back to life is made of
+# the first primes. 7 is the natural seventh (31 cents flat), 11, 13 ... sit between the keys. Time runs with sqrt(x),
+# so the small primes get room; the cursor in the picture follows the same clock (cues['rep_runs']).
+RUNS = [(8, 1.5, 34), (9, 2.7, 40)]                 # (chord index, seconds for x: 2 -> 60, base velocity)
+cues['rep_runs'] = []; cues['rep_primes'] = []
+_PP = []
+for p_ in range(2, 61):
+    if all(p_ % q for q in range(2, int(p_ ** .5) + 1)):
+        k_ = p_
+        while k_ <= 60: _PP.append((k_, p_)); k_ *= p_
+_PP.sort()
+assert [k for k, _ in _PP][:8] == [2, 3, 4, 5, 7, 8, 9, 11]
+for j_, dur_, v0_ in RUNS:
+    t0 = cues['rep_chords'][j_] + 0.05
+    cues['rep_runs'].append([round(t0, 4), dur_, j_])
+    for k_, p_ in _PP:
+        tk = t0 + dur_ * (math.sqrt(k_) - math.sqrt(2)) / (math.sqrt(60) - math.sqrt(2))
+        x_ = 31 + 12 * math.log2(k_); mi = round(x_)                 # the k-th harmonic of G1 (MIDI 31)
+        v_ = int(v0_ + 6 * math.log(p_))                             # the step's height, log p, as loudness
+        EV.append((tk, 0.9, mi, v_, 100 * (x_ - mi))); TAGS[(round(tk, 4), mi)] = p_
+        cues['rep_primes'].append([round(tk, 4), k_, p_, j_])
+    ped(t0 - 0.02, t0 + dur_ + 0.4)
 # (held to the very end of the span: the piano's ring carries it over the cut onto the theme's A-flat minor, no silence)
-note(RA + 44.8, RD - 44.8 + 2.0, pure('Eb', 'Eb2'), 30); note(RA + 44.8, RD - 44.8 + 2.0, pure('Eb', 'G3 Db4 Eb4 Bb4'), 26); ped(RA + 44.75, RA + RD + 2.0)
+EB7 = cues['rep_runs'][-1][0] + RUNS[-1][1] + 0.15                   # after the last run, not over it (B against B-flat)
+assert EB7 < RA + RD - 1.5
+note(EB7, RA + RD + 2.0 - EB7, pure('Eb', 'Eb2'), 30); note(EB7, RA + RD + 2.0 - EB7, pure('Eb', 'G3 Db4 Eb4 Bb4'), 26); ped(EB7 - 0.05, RA + RD + 2.0)
 # ---------- SV (long version, after SR): the sieve as a theme with four variations, after Op. 111 ----------
 # The zeros' theme (Eb Bb Db Fb Gb Ab A Bb) slowly, alone; then four times again over a steady count 1, 2, 3, ...
 # Each variation adds one prime: it sings its S5 note (Eb7 / p) on every one of its multiples. The count gets faster
@@ -520,19 +586,19 @@ note(e_, VA + VD - e_ + 2.0, 'Eb1 Eb2', 30); note(e_, VA + VD - e_ + 2.0, pure('
 # melody plays M(x)/sqrt(x) on the same scale (7 steps = the whole sqrt(x)), so it stays inside its octave.
 IA, ID = VA + VD + 2.0, 49.0
 cues['inv_span'] = [IA, ID]
-inv = ['Ab5', 'Db5', 'Bb4', 'G4', 'F4', 'Eb4', 'D4', 'Db4']        # subj mirrored about Ab: 0 -7 -10 -13 -15 -17 -18 -19
-ient = [(IA + 1.0, 0, 0.44, 44), (IA + 4.8, -7, 0.40, 50), (IA + 8.3, -12, 0.36, 56), (IA + 11.4, -24, 0.32, 62)]
+inv = transpose(['Ab5', 'Db5', 'Bb4', 'G4', 'F4', 'Eb4', 'D4', 'Db4'], -1)   # subj mirrored: 0 -7 -10 -13 -15 -17 -18 -19; in G, as Beethoven's inversion
+ient = [(IA + 1.0, 0, 0.44, 30), (IA + 4.8, -7, 0.40, 35), (IA + 8.3, -12, 0.36, 41), (IA + 11.4, -24, 0.32, 48)]   # far away, quiet, coming back to life
 cues['inv_entries'] = [e[0] for e in ient]
 for n_, (t0, semi, q, v) in enumerate(ient):
     s = transpose(inv, semi)
     for i, nm in enumerate(s):
         note(t0 + q * i, q * 0.92, nm, v + (12 if i == 0 else 0))
     if n_ < 3:                                     # countersubject: the subject the right way up
-        for j, nm in enumerate(transpose(subj, semi + 12)):
+        for j, nm in enumerate(transpose(subj, semi + 11)):
             note(t0 + 8 * q + 0.05 + 0.8 * q * j, 0.75 * q, nm, v - 18)
 t, gp, k_ = IA + 4.8, 0.5, 0
 while t < IA + 14.0:                               # poi a poi: the bass pulse quickens
-    note(t, gp * 0.8, 'Ab1 Ab2' if k_ % 2 == 0 else 'Eb2', min(50, 28 + 2 * k_)); t += gp; gp = max(0.25, gp * 0.95); k_ += 1
+    note(t, gp * 0.8, 'G1 G2' if k_ % 2 == 0 else 'D2', min(42, 22 + 2 * k_)); t += gp; gp = max(0.25, gp * 0.95); k_ += 1
 NM, T0, DW = 10000, IA + 14.0, 29.0
 cues['inv_walk'] = [T0, DW, NM]
 mu_ = np.ones(NM + 1, int); mu_[0] = 0; isp_ = np.ones(NM + 1, bool)
@@ -540,8 +606,8 @@ for p in range(2, NM + 1):
     if isp_[p]:
         isp_[2 * p::p] = False; mu_[p::p] *= -1; mu_[p * p::p * p] = 0
 MM = np.cumsum(mu_)
-STEPS = [0, 2, 3, 5, 7, 8, 10]                      # A-flat minor
-def deg(d, top=68):
+STEPS = [0, 2, 4, 5, 7, 9, 11]                      # G major
+def deg(d, top=67):
     o, r = divmod(d, 7); return top + 12 * o + STEPS[r]
 tn = lambda n: T0 + DW * math.log(n) / math.log(NM)
 nhear = 1
@@ -560,9 +626,9 @@ while t < T0 + DW:
     c_ = int(round(np.mean([lev(max(1, int(n * f))) for f in (0.85, 0.92, 1.0)])))   # the centre moves slowly
     v_ = int(34 + 10 * (t - tn(nhear + 1)) / (T0 + DW - tn(nhear + 1)))
     EV.append((t, TR * 1.4, deg(c_ + (k_ % 2)), v_, 0.0)); t += TR; k_ += 1
-note(T0, 14.0, 'Ab1 Eb2', 30); ped(T0, T0 + 13.95)
-note(T0 + 14.0, 7.0, 'Db2 Ab2', 32); ped(T0 + 14.0, T0 + 20.95)
-note(T0 + 21.0, 8.0, 'Eb2 Bb2', 36); note(T0 + 21.0, 8.0, 'Db3', 26); ped(T0 + 21.0, T0 + 28.95)
+note(T0, 14.0, 'G1 D2', 30); ped(T0, T0 + 13.95)
+note(T0 + 14.0, 7.0, 'C2 G2', 32); ped(T0 + 14.0, T0 + 20.95)
+note(T0 + 21.0, 8.0, 'D2 A2', 36); note(T0 + 21.0, 8.0, pure('D', 'C3'), 26); ped(T0 + 21.0, T0 + 28.95)
 # the ceiling: on the trill's scale 7 steps are exactly sqrt(x), so sqrt(x) is one fixed note, Ab5, an octave over the
 # walk's centre. Landau: a ceiling alone (the walk never past x^(1/2+eps)) already puts every zero on the line.
 cues['inv_ceiling'] = IA + 27.8
@@ -572,7 +638,7 @@ while t < T0 + DW - 0.3:
 cues['inv_end'] = IA + 43.0
 # no ending: the dominant stays, and poi a poi the fugue turns the right way up (S6 follows with no pause)
 note(IA + 43.0, 2.2, 'Eb1 Eb2', 30); note(IA + 43.0, 2.2, pure('Eb', 'G3 Db4'), 20); ped(IA + 43.0, IA + 45.15)
-poi(IA + 45.2, IA + 48.95, 0.5, 26)
+poi(IA + 45.2, IA + 48.95, 0.6, 24, floor=0.3, ratio=0.9, vmax=54)   # Schiff: come back to tempo gradually, never past it: lands on the fugue's 0.3 s
 # ---------- SH (long version, after S2): da capo, the first string again, and now its overtones are drawn ----------
 # One low A-flat, held: the piano's own 2, 3, 4, 5 ... are read off the real mix (data/sh_spec.npz). Then one chord in
 # pure tuning (5 x Ab2 = 2 x C4, the overtones meet) and the same chord as the piano tunes it (they miss by 13.7 cents
@@ -613,14 +679,6 @@ def tt(d): return np.arange(int(d * SR)) / SR
 
 def clock(at, d):                             # real sample times, and the mix clock they show (slow inside a fermata)
     w0 = W(at); xr = tt(W(at + d) - w0); return xr, WP.inv(w0 + xr) - at
-
-# the rogue zero, heard: Eb4 against Eb4 +35 c beats ~6 times a second; at the climax the false one is gone
-fb = 311.127 * (2 ** (35 / 1200) - 1); cues['rogue_beat_hz'] = fb
-d = 163.2 - 151.3; xr, x = clock(151.3, d + 2.6)
-ramp = 0.35 + 0.65 * np.clip(x / d, 0, 1)
-true_ = np.sin(2 * np.pi * 311.127 * xr) * ramp * np.where(x < d, 1.0, np.exp(-(x - d) * 1.4))
-false_ = np.sin(2 * np.pi * (311.127 + fb) * xr) * ramp * np.clip((d - x) / 0.02, 0, 1)
-add((true_ + false_) * np.clip(x / 1.5, 0, 1), 151.3, 0.05)
 
 # comma: C4 against C4*(3^12/2^19), audible beating
 d = 7.2; xr, x = clock(62.5, d)
@@ -687,10 +745,12 @@ if LONG:
     for j, t0 in enumerate(cues['rep_chords']):
         N = 2 ** j; xr = tt(SW); xv = 2.0 + 58.0 * xr / SW
         dps = 1 - 2 * (xv ** -0.5) * (wz[:N, None] * np.cos(np.outer(ZR[:N], np.log(xv)))).sum(0)
-        envs.append((t0 + 0.05, xv, np.clip(dps, 0, None) ** 0.5))
-    G_ = max(e.max() for _, _, e in envs)
-    for t0, xv, e in envs:
-        ph = 2 * np.pi * np.cumsum(51.913 * xv) / SR
+        envs.append((t0 + 0.05, xv, np.clip(dps, 0, None) ** 0.5, j))
+    G_ = max(e.max() for _, _, e, _j in envs)                 # same loudness scale as before
+    RUNJ = [r[2] for r in cues['rep_runs']]
+    for t0, xv, e, j in envs:
+        if j in RUNJ: continue                                 # these chords play the steps on the piano instead
+        ph = 2 * np.pi * np.cumsum(48.999 * xv) / SR      # G1: the string goes down the half step with Beethoven (was A-flat 1, a semitone above every chord tone)
         fade = np.clip(np.arange(len(xv)) / (0.02 * SR), 0, 1) * np.clip((len(xv) - np.arange(len(xv))) / (0.05 * SR), 0, 1)
         add(np.sin(ph) * (e / G_) * fade, t0, 0.10)
 
@@ -702,6 +762,30 @@ SPANS = [(0.0, 50.0), (PA, PA + PIANO_DUR), (50.0, S5A), (ZA, ZA + ZD), (S5B, S5
 if LONG: SPANS = [SPANS[0], (HA, HA + HD)] + SPANS[1:-1] + [(RA, RA + RD), (VA, VA + VD), (IA, IA + ID), (S5A + S5D, TOTAL)]
 # the piano of each span is rendered on its own and rings 2 s on into the next one (a pedal, not a cut)
 TAIL = 2.0
+# una corda (Schiff): the Recitativo starts on one string; over the Bebung Beethoven opens to all the strings and closes
+# again ("like opening a closed window"); the ten G major chords are una corda, muffled; the inverted fugue comes back
+# to life one string at a time (una corda, then two, then three). One string: duller and a little softer.
+from scipy.signal import butter, sosfilt
+_UC = butter(2, 1700, 'low', fs=SR, output='sos')
+def openness(mt):                             # mix time -> 1 all strings, 0 una corda; and where it applies
+    b0, b1, pk = cues['bebung_window']
+    x = np.clip((mt - b0) / (b1 - b0), 0, 1)
+    w = np.where(x < pk, np.sin(np.pi / 2 * x / pk), np.cos(np.pi / 2 * (x - pk) / (1 - pk)))
+    w = np.where((mt >= b0) & (mt <= b1), w, 0.0)
+    w = np.where(mt > 92.3, np.clip((mt - 92.3) / 2.2, 0, 1), w)          # all strings again across the B-flat minor chord
+    a = (mt >= 70.2) & (mt < 94.5)
+    r = (mt >= RA + 27.4) & (mt < RA + RD + 2.0) if LONG else np.zeros_like(a)
+    i_ = (mt >= IA) & (mt < IA + ID + 2.0) if LONG else np.zeros_like(a)
+    o = np.ones_like(mt)
+    o = np.where(a, w, o)
+    o = np.where(r, np.interp(mt, [RA + 27.4, RA + 28.3], [1.0, 0.0]), o)
+    o = np.where(i_, np.interp(mt, [IA, IA + 4.0, IA + 14.0, IA + 30.0], [0.0, 0.0, 0.5, 1.0]), o)
+    return o, a | r | i_
+def una(pw, wa):
+    o, on = openness(WP.inv(wa + np.arange(len(pw)) / SR))
+    if not on.any(): return pw
+    lp = sosfilt(_UC, pw, axis=0) * 0.85; o = o[:, None]
+    return np.where(on[:, None], o * pw + (1 - o) * lp, pw)
 parts, tail, pstart = [], None, {}
 for a, b in SPANS:
     pstart[a] = sum(len(p_) for p_ in parts)
@@ -709,6 +793,7 @@ for a, b in SPANS:
     ev_ = [(s_ - wa, d_, m_, v_, c_) for s_, d_, m_, v_, c_ in EVR if wa <= s_ < wb]
     pd_ = [(max(p0, wa) - wa, p1 - wa) for p0, p1 in PEDR if wa <= p1 and p0 < wb]
     pw = (1.0 if LONG and a == HA else 0.6) * sampler.render_events(ev_, pd_, wb - wa + TAIL)   # SH: one note alone, lift it
+    pw = una(pw, wa)
     x_ = seg(wa, wb); n_ = len(x_)
     x_ += pw[:n_, :] if pw.shape[0] >= n_ else np.pad(pw, ((0, n_ - pw.shape[0]), (0, 0)))
     if tail is not None:

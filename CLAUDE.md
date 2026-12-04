@@ -1,4 +1,4 @@
-# The Music of the Primes
+# Sparks of the Primes
 
 A series of short piano films about the prime numbers, one per musical key. No narration: music carries each
 film, short captions say what you see. Read `README.md` and `CONTRIBUTING.md` first.
