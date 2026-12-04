@@ -4,8 +4,9 @@ import numpy as np
 from manim import *
 
 _PREVIEW = os.environ.get('PREVIEW') == '1'   # set by `render.sh preview`
-config.pixel_width = 854 if _PREVIEW else 1920
-config.pixel_height = 480 if _PREVIEW else 1080
+_UHD = os.environ.get('UHD') == '1'           # set by render4k.sh: the published 4K film
+config.pixel_width = 854 if _PREVIEW else (3840 if _UHD else 1920)
+config.pixel_height = 480 if _PREVIEW else (2160 if _UHD else 1080)
 config.frame_rate = 30
 config.background_color = "#0a0d13"
 # a thin strip on top for the credits (as in C♯ minor): the camera sees 0.4 more above, so the picture shrinks ~5%
