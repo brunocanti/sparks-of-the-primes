@@ -10,7 +10,7 @@ film, and short captions say what you are seeing. Every claim on screen is meant
 | Key | Film | About | Watch |
 |---|---|---|---|
 | A♭ minor | [Fantasia No. 1](keys/a-flat-minor) | overtones, the Pythagorean comma, the zeros of ζ, the Riemann Hypothesis; after Beethoven's Op. 110 and Op. 111 | [v1.0 release](https://github.com/brunocanti/sparks-of-the-primes/releases/tag/a-flat-minor-v1.0) |
-| C♯ minor | [Fantasia No. 2](keys/c-sharp-minor) | the wheel of the small primes, twins at every meeting, the silences of ζ, a drum whose rim carries the primes; after Bach, Chopin, Beethoven and Debussy | v1.0 release soon |
+| C♯ minor | [Fantasia No. 2](keys/c-sharp-minor) | the wheel of the small primes, twins at every meeting, the silences of ζ, a drum whose rim carries the primes; after Bach, Chopin, Beethoven and Debussy | [v1.0 release](https://github.com/brunocanti/sparks-of-the-primes/releases/tag/c-sharp-minor-v1.0) |
 
 Bach's Well-Tempered Clavier walks through all 24 major and minor keys. This project hopes to follow the same road:
 a film in every key, each with its own question about the primes.

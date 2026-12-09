@@ -6,8 +6,8 @@ There is no narration: the music carries it, and short captions say what you are
 
 *music and film: Bruno Cavalcanti with Claude*
 
-**Watch it:** on YouTube soon, on the Sparks of the Primes channel; the film and its subtitles will also be in the
-v1.0 release.
+**Watch it:** the film and its subtitles are in the [v1.0 release](https://github.com/brunocanti/sparks-of-the-primes/releases/tag/c-sharp-minor-v1.0); on YouTube soon, on the Sparks of the
+Primes channel.
 
 ## What it is about
 
